@@ -9,6 +9,7 @@ import {
   useQuery,
 } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
+import { HttpError } from "wasp/errors";
 
 import { ArrowRight, Loader2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -154,11 +155,7 @@ function NewTaskForm({
         setResponse(response);
       }
     } catch (err) {
-      const statusCode =
-        err && typeof err === "object" && "statusCode" in err
-          ? err.statusCode
-          : undefined;
-      if (statusCode === 402) {
+      if (err instanceof HttpError && err.status === 402) {
         toast({
           title: "⚠️ You are out of credits!",
           style: {

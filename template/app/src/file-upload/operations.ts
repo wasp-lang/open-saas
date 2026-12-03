@@ -1,5 +1,5 @@
 import { type File } from "wasp/entities";
-import { HttpError } from "wasp/server";
+import { HttpError } from "wasp/errors";
 import {
   type AddFileToDb,
   type CreateFileUploadUrl,

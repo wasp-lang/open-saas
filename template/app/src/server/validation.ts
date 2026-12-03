@@ -1,4 +1,4 @@
-import { HttpError } from "wasp/server";
+import { HttpError } from "wasp/errors";
 import * as z from "zod";
 
 export function ensureArgsSchemaOrThrowHttpError<Schema extends z.ZodType>(

@@ -1,11 +1,7 @@
 import crypto from "crypto";
 import express from "express";
-import {
-  env,
-  HttpError,
-  type MiddlewareConfigFn,
-  type PrismaClient,
-} from "wasp/server";
+import { HttpError } from "wasp/errors";
+import { env, type MiddlewareConfigFn, type PrismaClient } from "wasp/server";
 import type { PaymentsWebhook } from "wasp/server/api";
 import { UnhandledWebhookEventError } from "../errors";
 import { findPaymentPlanIdByPaymentProcessorPlanId } from "../paymentProcessorPlans";
@@ -70,7 +66,7 @@ export const lemonSqueezyWebhook: PaymentsWebhook = async (
 
     console.error("Lemon Squeezy webhook error: ", error);
     if (error instanceof HttpError) {
-      return response.status(error.statusCode).json({ error: error.message });
+      return response.status(error.status).json({ error: error.message });
     } else if (error instanceof Error) {
       return response.status(400).json({ error: error.message });
     } else {

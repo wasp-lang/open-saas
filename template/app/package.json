@@ -53,12 +53,11 @@
     "@faker-js/faker": "8.3.1",
     "@tailwindcss/vite": "^4.3.1",
     "@types/express": "^5.0.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.0.0",
     "@types/react": "^19.2.7",
     "@wasp/spec": "file:.wasp/spec",
     "prisma": "6.19.3",
     "typescript": "6.0.3",
-    "vite": "^8.1.0",
-    "vitest": "^4.1.9"
+    "vite": "^8.1.0"
   }
 }

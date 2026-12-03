@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import type { GptResponse, Task } from "wasp/entities";
-import { env, HttpError } from "wasp/server";
+import { HttpError } from "wasp/errors";
+import { env } from "wasp/server";
 import type {
   CreateTask,
   DeleteTask,
