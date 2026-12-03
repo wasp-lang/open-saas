@@ -95,7 +95,7 @@ export const makeStripePayment = async ({
   });
   // Stripe renders the whole payment form in an iframe.
   const paymentForm = page.frameLocator(
-    'iframe[src*="elements-inner"]:visible',
+    'iframe[title="Secure embedded form frame"]',
   );
   const cardNumberInput = paymentForm.getByLabel("Card number");
   // One-time payments offer several payment methods, so we pick the card first.
