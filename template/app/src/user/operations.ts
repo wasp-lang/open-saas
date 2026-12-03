@@ -1,6 +1,7 @@
 import { type Prisma } from "@prisma/client";
 import { type User } from "wasp/entities";
-import { HttpError, prisma } from "wasp/server";
+import { HttpError } from "wasp/errors";
+import { prisma } from "wasp/server";
 import {
   type GetPaginatedUsers,
   type UpdateIsUserAdminById,

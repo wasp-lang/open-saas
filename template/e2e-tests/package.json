@@ -22,7 +22,7 @@
     "prisma": "5.19.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.55.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "^22.12.0"
   }
 }
