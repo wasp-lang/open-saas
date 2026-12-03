@@ -117,7 +117,9 @@ export const makeStripePayment = async ({
     .fill(`12${getNextYearLastTwoDigits()}`);
   await paymentForm.getByLabel("Security code").fill("123");
   await paymentForm.getByLabel("Name on card").fill("Test User");
-  await paymentForm.getByLabel("Country").selectOption("Germany");
+  await paymentForm
+    .locator('select[autocomplete="billing country"]')
+    .selectOption("Germany");
 
   const payBtn = paymentForm.getByTestId("payment-form-submit-button");
   await expect(payBtn).toBeVisible();
