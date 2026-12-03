@@ -53,8 +53,10 @@ export async function getSources() {
 }
 
 export async function getDailyPageViews() {
-  const totalViews = await getTotalPageViews();
-  const prevDayViewsChangePercent = await getPrevDayViewsChangePercent();
+  const [totalViews, prevDayViewsChangePercent] = await Promise.all([
+    getTotalPageViews(),
+    getPrevDayViewsChangePercent(),
+  ]);
 
   return {
     totalViews,
@@ -86,26 +88,30 @@ async function getTotalPageViews() {
 }
 
 async function getPrevDayViewsChangePercent() {
+  const [viewsFromYesterday, viewsFromDayBeforeYesterday] = await Promise.all([
+    getPageViewsForDate("yesterday"),
+    getPageViewsForDate("2daysAgo"),
+  ]);
+
+  if (viewsFromDayBeforeYesterday === 0) {
+    return "0";
+  }
+
+  const change =
+    ((viewsFromYesterday - viewsFromDayBeforeYesterday) /
+      viewsFromDayBeforeYesterday) *
+    100;
+
+  return change.toFixed(0);
+}
+
+async function getPageViewsForDate(date: string) {
   const [response] = await analyticsDataClient.runReport({
     property: `properties/${env.GOOGLE_ANALYTICS_PROPERTY_ID}`,
-
     dateRanges: [
       {
-        startDate: "2daysAgo",
-        endDate: "yesterday",
-      },
-    ],
-    orderBys: [
-      {
-        dimension: {
-          dimensionName: "date",
-        },
-        desc: true,
-      },
-    ],
-    dimensions: [
-      {
-        name: "date",
+        startDate: date,
+        endDate: date,
       },
     ],
     metrics: [
@@ -115,25 +121,7 @@ async function getPrevDayViewsChangePercent() {
     ],
   });
 
-  const viewsFromYesterdayStr = response.rows?.[0]?.metricValues?.[0]?.value;
-  const viewsFromDayBeforeYesterdayStr =
-    response.rows?.[1]?.metricValues?.[0]?.value;
-
-  if (!viewsFromYesterdayStr || !viewsFromDayBeforeYesterdayStr) {
-    return "0";
-  }
-
-  const viewsFromYesterday = parseInt(viewsFromYesterdayStr);
-  const viewsFromDayBeforeYesterday = parseInt(viewsFromDayBeforeYesterdayStr);
-  if (viewsFromYesterday === 0 || viewsFromDayBeforeYesterday === 0) {
-    return "0";
-  }
-  console.table({ viewsFromYesterday, viewsFromDayBeforeYesterday });
-
-  const change =
-    ((viewsFromYesterday - viewsFromDayBeforeYesterday) /
-      viewsFromDayBeforeYesterday) *
-    100;
-
-  return change.toFixed(0);
+  // GA returns no row for a day with zero views.
+  const viewsStr = response.rows?.[0]?.metricValues?.[0]?.value ?? "0";
+  return parseInt(viewsStr);
 }
