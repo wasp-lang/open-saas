@@ -1,6 +1,6 @@
 --- template/app/src/analytics/providers/plausibleAnalyticsUtils.ts
 +++ opensaas-sh/app/src/analytics/providers/plausibleAnalyticsUtils.ts
-@@ -34,7 +34,7 @@
+@@ -36,7 +36,7 @@
  
  async function getTotalPageViews() {
    const response = await fetch(
@@ -9,7 +9,7 @@
      {
        method: "GET",
        headers,
-@@ -76,7 +76,7 @@
+@@ -79,7 +79,7 @@
  }
  
  async function getPageviewsForDate(date: string) {
@@ -18,7 +18,7 @@
    const response = await fetch(url, {
      method: "GET",
      headers,
-@@ -89,7 +89,7 @@
+@@ -92,7 +92,7 @@
  }
  
  export async function getSources() {
