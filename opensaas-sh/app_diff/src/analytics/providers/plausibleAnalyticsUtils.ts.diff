@@ -9,7 +9,7 @@
      {
        method: "GET",
        headers,
-@@ -83,7 +83,7 @@
+@@ -76,7 +76,7 @@
  }
  
  async function getPageviewsForDate(date: string) {
@@ -18,7 +18,7 @@
    const response = await fetch(url, {
      method: "GET",
      headers,
-@@ -96,7 +96,7 @@
+@@ -89,7 +89,7 @@
  }
  
  export async function getSources() {

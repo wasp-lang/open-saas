@@ -65,13 +65,6 @@ async function getPrevDayViewsChangePercent() {
   const pageViewsDayBeforeYesterday =
     await getPageviewsForDate(dayBeforeYesterday);
 
-  console.table({
-    pageViewsYesterday,
-    pageViewsDayBeforeYesterday,
-    typeY: typeof pageViewsYesterday,
-    typeDBY: typeof pageViewsDayBeforeYesterday,
-  });
-
   if (pageViewsDayBeforeYesterday === 0) {
     return "0";
   }
