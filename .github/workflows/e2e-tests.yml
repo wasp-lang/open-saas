@@ -106,10 +106,15 @@ jobs:
       # forward them to our local server so that we can test the payment flow in our e2e tests.
       # Since Stripe CLI 1.51, `stripe listen` requires you to say which events to forward,
       # so we list the ones our webhook handles.
+      # The CLI signs the events it forwards with its own secret, so we read it from the CLI
+      # instead of storing a copy that goes stale when the CLI's secret changes.
       - name: "Run Stripe CLI to listen for webhooks"
         env:
           STRIPE_DEVICE_NAME: ${{ secrets.STRIPE_DEVICE_NAME }}
         run: |
+          STRIPE_WEBHOOK_SECRET=$(stripe listen --api-key ${{ secrets.STRIPE_KEY }} --print-secret)
+          echo "::add-mask::$STRIPE_WEBHOOK_SECRET"
+          echo "STRIPE_WEBHOOK_SECRET=$STRIPE_WEBHOOK_SECRET" >> "$GITHUB_ENV"
           stripe listen --api-key ${{ secrets.STRIPE_KEY }} --events invoice.paid,customer.subscription.updated,customer.subscription.deleted --forward-to localhost:3001/payments-webhook &
 
       - name: "Run Playwright tests"
@@ -118,7 +123,6 @@ jobs:
           # These secretes can be set in your GitHub repo settings, e.g. https://github.com/<account>/<repo>/settings/secrets/actions
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           STRIPE_API_KEY: ${{ secrets.STRIPE_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           PAYMENTS_HOBBY_SUBSCRIPTION_PLAN_ID: ${{ secrets.STRIPE_HOBBY_SUBSCRIPTION_PRICE_ID }}
           PAYMENTS_PRO_SUBSCRIPTION_PLAN_ID: ${{ secrets.STRIPE_PRO_SUBSCRIPTION_PRICE_ID }}
           PAYMENTS_CREDITS_10_PLAN_ID: ${{ secrets.STRIPE_CREDITS_PRICE_ID }}
