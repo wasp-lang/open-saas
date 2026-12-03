@@ -86,34 +86,8 @@ async function getTotalPageViews() {
 }
 
 async function getPrevDayViewsChangePercent() {
-  // GA omits rows for date ranges with zero views, so look them up by name
-  // and treat a missing row as 0 views.
-  const [response] = await analyticsDataClient.runReport({
-    property: `properties/${env.GOOGLE_ANALYTICS_PROPERTY_ID}`,
-    dateRanges: [
-      { name: "yesterday", startDate: "yesterday", endDate: "yesterday" },
-      {
-        name: "dayBeforeYesterday",
-        startDate: "2daysAgo",
-        endDate: "2daysAgo",
-      },
-    ],
-    metrics: [
-      {
-        name: "screenPageViews",
-      },
-    ],
-  });
-
-  const getViewsForDateRange = (dateRangeName: string) => {
-    const row = response.rows?.find(
-      (row) => row.dimensionValues?.[0]?.value === dateRangeName,
-    );
-    return parseInt(row?.metricValues?.[0]?.value ?? "0");
-  };
-  const viewsFromYesterday = getViewsForDateRange("yesterday");
-  const viewsFromDayBeforeYesterday =
-    getViewsForDateRange("dayBeforeYesterday");
+  const viewsFromYesterday = await getPageViewsForDate("yesterday");
+  const viewsFromDayBeforeYesterday = await getPageViewsForDate("2daysAgo");
 
   if (viewsFromDayBeforeYesterday === 0) {
     return "0";
@@ -125,4 +99,25 @@ async function getPrevDayViewsChangePercent() {
     100;
 
   return change.toFixed(0);
+}
+
+async function getPageViewsForDate(date: string) {
+  const [response] = await analyticsDataClient.runReport({
+    property: `properties/${env.GOOGLE_ANALYTICS_PROPERTY_ID}`,
+    dateRanges: [
+      {
+        startDate: date,
+        endDate: date,
+      },
+    ],
+    metrics: [
+      {
+        name: "screenPageViews",
+      },
+    ],
+  });
+
+  // GA returns no row for a day with zero views.
+  const viewsStr = response.rows?.[0]?.metricValues?.[0]?.value ?? "0";
+  return parseInt(viewsStr);
 }
