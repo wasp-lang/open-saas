@@ -70,7 +70,7 @@ To switch easily between Node.js versions, we recommend using [nvm](https://gith
 Open your terminal and run:
 
 ```shell
-npm i -g @wasp.sh/wasp-cli
+npm i -g @wasp/cli
 ```
 
 ### Windows
@@ -111,7 +111,7 @@ su -s $USER
 
 Once in WSL2, run the following command in your **WSL2 environment**:
 ```sh
-npm i -g @wasp.sh/wasp-cli
+npm i -g @wasp/cli
 ```
 
 :::caution[WSL2 and file system issues]
@@ -197,12 +197,12 @@ For now, you can leave it as it is (dummy API keys), this will be enough to run 
 Then run:
 
 ```sh
-wasp start
+wasp dev
 ```
 
 This will install all the dependencies (if necessary), start the database, and start the app (client and server) for you :)!
 
-If the app doesn't open automatically in your browser, you can open it manually by visiting the client URL that `wasp start` prints (`http://localhost:3000` by default).
+If the app doesn't open automatically in your browser, you can open it manually by visiting the client URL that `wasp dev` prints (`http://localhost:3000` by default).
 
 At this point, you should have:
  - Your database running, likely on port `5432`.

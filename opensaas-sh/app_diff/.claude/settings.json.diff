@@ -7,7 +7,7 @@
 +  "permissions": {
 +    "allow": [
 +      "Bash(ln:*)",
-+      "Bash(wasp start:*)",
++      "Bash(wasp dev:*)",
 +      "Bash(npx -y https://pkg.pr.new/@wasp/cli@main:*)"
 +    ]
 +  }
