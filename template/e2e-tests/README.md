@@ -16,15 +16,9 @@ Next, Install the test dependencies:
 cd e2e-tests && npm install
 ```
 
-Start your Wasp DB and leave it running:
-
-```shell
-cd ../app && wasp db start
-```
-
 ### Skipping Email Verification in e2e Tests
 
-Open another terminal and start the Wasp app with the environment variable set to skip email verification in development mode:
+Open another terminal and start the Wasp app (it starts the database for you) with the environment variable set to skip email verification in development mode:
 
 > [!IMPORTANT]  
 > When using the email auth method, a verification link is typically sent when a user registers. If you're using the default Dummy provider, this link is logged in the console.
