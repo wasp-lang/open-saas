@@ -114,7 +114,7 @@ Note that if you change names of your products, you'll need to update your app c
 
 #### Exposing your Webhook Endpoint to the Internet
 
-Paddle notifies your Wasp app about customer and payment events through a webhook. However, to make it available to Paddle during development, you need to expose your locally running Wasp server (started with `wasp start`) to the internet.
+Paddle notifies your Wasp app about customer and payment events through a webhook. However, to make it available to Paddle during development, you need to expose your locally running Wasp server (started with `wasp dev`) to the internet.
 
 You can do that by running `ngrok` on port 3001 (Wasp server runs on port 3001 by default). `ngrok` will then generate a public URL that we can provide to Paddle:
 

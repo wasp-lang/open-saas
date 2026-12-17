@@ -97,7 +97,7 @@ See this [GitHuh issue](https://github.com/stripe/stripe-cli/issues/933) for mor
 
 ### Testing Webhooks via the Stripe CLI
 
-Start the Stripe CLI webhook forwarding on port 3001 where your Node server is running (if port 3001 was taken, `wasp start` picks another one, so use the server port it prints):
+Start the Stripe CLI webhook forwarding on port 3001 where your Node server is running (if port 3001 was taken, `wasp dev` picks another one, so use the server port it prints):
 
 ```sh
 stripe listen --events checkout.session.completed,customer.subscription.created,customer.subscription.deleted,customer.subscription.paused,customer.subscription.pending_update_applied,customer.subscription.pending_update_expired,customer.subscription.resumed,customer.subscription.trial_will_end,customer.subscription.updated,invoice.marked_uncollectible,invoice.paid,invoice.payment_action_required,invoice.payment_failed,invoice.payment_succeeded,invoice.upcoming,payment_intent.canceled,payment_intent.payment_failed,payment_intent.succeeded --forward-to localhost:3001/payments-webhook

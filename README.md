@@ -59,7 +59,7 @@ You also get access to Wasp's diverse, helpful community if you get stuck or nee
 First, to install the latest version of [Wasp](https://wasp.sh/) on macOS, Linux, or Windows with WSL, run the following command:
 
 ```bash
-npm i -g @wasp.sh/wasp-cli
+npm i -g @wasp/cli
 ```
 
 Then, create a new SaaS app with the following command:
