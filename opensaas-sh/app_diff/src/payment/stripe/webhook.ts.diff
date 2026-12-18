@@ -3,7 +3,7 @@
 @@ -2,7 +2,7 @@
  import express from "express";
  import type { Stripe } from "stripe";
- import { env, type MiddlewareConfigFn } from "wasp/server";
+ import { env, prisma, type MiddlewareConfigFn } from "wasp/server";
 -import { type PaymentsWebhook } from "wasp/server/api";
 +import { type StripeWebhook } from "wasp/server/api";
  import { UnhandledWebhookEventError } from "../errors";
@@ -18,7 +18,7 @@
    request,
    response,
    context,
-@@ -154,7 +154,7 @@
+@@ -150,7 +150,7 @@
  ): Promise<void> {
    await recordUserPayment(
      {
