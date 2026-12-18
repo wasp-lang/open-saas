@@ -1,8 +1,8 @@
 --- template/app/src/payment/user.ts
 +++ opensaas-sh/app/src/payment/user.ts
 @@ -1,7 +1,7 @@
- import { User } from "wasp/entities";
- import { PrismaClient } from "wasp/server";
+ import type { User } from "wasp/entities";
+ import type { PrismaClient } from "wasp/server";
  
 -export async function fetchUserPaymentProcessorUserId(
 +export async function fetchUserStripeId(

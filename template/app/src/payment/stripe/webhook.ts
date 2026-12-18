@@ -1,7 +1,7 @@
 import { type PrismaClient } from "@prisma/client";
 import express from "express";
 import type { Stripe } from "stripe";
-import { env, type MiddlewareConfigFn } from "wasp/server";
+import { env, prisma, type MiddlewareConfigFn } from "wasp/server";
 import { type PaymentsWebhook } from "wasp/server/api";
 import { UnhandledWebhookEventError } from "../errors";
 import { findPaymentPlanIdByPaymentProcessorPlanId } from "../paymentProcessorPlans";
@@ -34,11 +34,7 @@ export const stripeWebhook: PaymentsWebhook = async (
   try {
     const event = constructStripeEvent(request);
 
-    await handleStripeEvent(
-      event,
-      context.entities.User,
-      context.entities.ProcessedWebhookEvent,
-    );
+    await handleStripeEvent(event, context.entities.User);
     return response.status(204).send();
   } catch (error) {
     if (error instanceof UnhandledWebhookEventError) {
@@ -82,7 +78,6 @@ function constructStripeEvent(request: express.Request): Stripe.Event {
 async function handleStripeEvent(
   event: Stripe.Event,
   userDelegate: PrismaClient["user"],
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
 ): Promise<void> {
   if (!isHandledStripeEvent(event)) {
     throw new UnhandledWebhookEventError(event.type);
@@ -98,8 +93,9 @@ async function handleStripeEvent(
     // Payments can't be fetched again, so we record each one once.
     await processWebhookEventOnce(
       { paymentProcessorEventId: event.id, eventType: event.type },
-      processedWebhookEventDelegate,
-      () => handleInvoicePaid(event.data.object, customerId, userDelegate),
+      prisma,
+      (transactionUser) =>
+        handleInvoicePaid(event.data.object, customerId, transactionUser),
     );
   }
 
