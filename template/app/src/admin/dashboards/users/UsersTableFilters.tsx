@@ -34,7 +34,7 @@ export const noUsersFilters: UsersFilters = {
 
 export function hasActiveUsersFilters(filters: UsersFilters): boolean {
   return (
-    filters.email !== "" ||
+    filters.email.trim() !== "" ||
     filters.isAdmin !== undefined ||
     filters.subscriptionStatuses.length > 0
   );

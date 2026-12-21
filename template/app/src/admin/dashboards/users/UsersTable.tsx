@@ -47,33 +47,47 @@ export function UsersTable() {
   });
   const isSelectionForCurrentFilter =
     pageSelection.queryFilterKey === queryFilterKey;
-  const selectedPage = isSelectionForCurrentFilter ? pageSelection.page : 1;
-
-  const [totalPages, setTotalPages] = useState(0);
-  const currentPage = Math.min(selectedPage, Math.max(totalPages, 1));
+  const currentPage = isSelectionForCurrentFilter ? pageSelection.page : 1;
+  if (!isSelectionForCurrentFilter) {
+    // Forgets the page selected under another filter, so that returning to
+    // that filter starts from the first page too.
+    setPageSelection({ queryFilterKey, page: 1 });
+  }
 
   // Keeping the previous page of users on screen while the next one loads
-  // stops the table and the page input from unmounting on every change.
+  // stops the table from collapsing on every change.
   const { data, isLoading, isFetching, isPreviousData, error, refetch } =
     useQuery(
       getPaginatedUsers,
       { skipPages: currentPage - 1, filter: queryFilter },
       { keepPreviousData: true },
     );
+  const currentData = isPreviousData ? undefined : data;
 
-  if (data && data.totalPages !== totalPages) {
-    setTotalPages(data.totalPages);
-  }
-  if (!isSelectionForCurrentFilter || selectedPage !== currentPage) {
-    // Forgets the page selected under another filter, so that returning to
-    // that filter starts from the first page. When the selected page no
-    // longer exists, the selection moves to the last page instead of jumping
-    // back once the total grows again.
-    setPageSelection({ queryFilterKey, page: currentPage });
+  // The number of pages is remembered per filter, so that the pagination
+  // stays in place while another page of the same filter loads, and never
+  // shows the count of a different filter.
+  const [knownTotalPages, setKnownTotalPages] = useState<{
+    queryFilterKey: string;
+    totalPages: number;
+  } | null>(null);
+  const totalPages =
+    knownTotalPages?.queryFilterKey === queryFilterKey
+      ? knownTotalPages.totalPages
+      : undefined;
+  if (currentData && currentData.totalPages !== totalPages) {
+    setKnownTotalPages({ queryFilterKey, totalPages: currentData.totalPages });
   }
 
-  const hasNoUsers =
-    data !== undefined && !isPreviousData && data.totalPages === 0;
+  // Moves to the last page when the selected one no longer exists. It waits
+  // for the request to settle, so that an outdated cached result can't move
+  // the selection.
+  const lastPage = Math.max(currentData?.totalPages ?? currentPage, 1);
+  if (currentData && !isFetching && currentPage > lastPage) {
+    setPageSelection({ queryFilterKey, page: lastPage });
+  }
+
+  const hasNoUsers = currentData?.totalPages === 0;
   const isReplacingEmptyResult =
     data !== undefined && isPreviousData && data.users.length === 0;
 
@@ -144,7 +158,7 @@ export function UsersTable() {
         ))}
       </div>
 
-      {totalPages > 0 && (
+      {totalPages !== undefined && totalPages > 0 && (
         <div className="flex justify-end border-t p-4 md:px-6">
           <Pagination
             page={currentPage}

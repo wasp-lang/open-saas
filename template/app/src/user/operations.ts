@@ -60,7 +60,7 @@ type GetPaginatedUsersOutput = {
 };
 
 const getPaginatorArgsSchema = z.object({
-  skipPages: z.number(),
+  skipPages: z.number().int().nonnegative(),
   filter: z.object({
     emailContains: z.string().nonempty().optional(),
     isAdmin: z.boolean().optional(),

@@ -48,16 +48,23 @@ export function Pagination({
 }
 
 function PageNumberInput({ page, totalPages, onPageChange }: PaginationProps) {
-  // Holds the raw text while the user is typing, so that the field can be
-  // empty or out of range for a moment without changing the page. It is tied
-  // to the page it was typed on, so it gives way once the page changes from
-  // the outside.
-  const [draft, setDraft] = useState<{ text: string; page: number } | null>(
-    null,
-  );
-  const draftText = draft?.page === page ? draft.text : undefined;
+  // Holds the raw text while the user is typing. The page only changes once
+  // the text is committed, so typing "25" doesn't load page 2 on the way.
+  const [draft, setDraft] = useState<string | null>(null);
   const isDraftInvalid =
-    draftText !== undefined && parsePage(draftText, totalPages) === undefined;
+    draft !== null && parsePage(draft, totalPages) === undefined;
+
+  const commitDraft = () => {
+    if (draft === null) {
+      return;
+    }
+
+    const requestedPage = parsePage(draft, totalPages);
+    if (requestedPage !== undefined && requestedPage !== page) {
+      onPageChange(requestedPage);
+    }
+    setDraft(null);
+  };
 
   return (
     <Input
@@ -66,23 +73,17 @@ function PageNumberInput({ page, totalPages, onPageChange }: PaginationProps) {
       aria-invalid={isDraftInvalid}
       min={1}
       max={totalPages}
-      value={draftText ?? page}
-      onChange={(e) => {
-        const text = e.currentTarget.value;
-        const requestedPage = parsePage(text, totalPages);
-
-        setDraft({ text, page: requestedPage ?? page });
-        if (requestedPage !== undefined) {
-          onPageChange(requestedPage);
-        }
-      }}
-      onBlur={() => setDraft(null)}
+      value={draft ?? page}
+      onChange={(e) => setDraft(e.currentTarget.value)}
+      onBlur={commitDraft}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          setDraft(null);
+          commitDraft();
         }
       }}
-      className="text-foreground aria-invalid:border-destructive aria-invalid:text-destructive h-8 w-16 text-center"
+      // The stepper arrows are hidden, because the Previous and Next buttons
+      // already step through the pages.
+      className="text-foreground aria-invalid:border-destructive aria-invalid:text-destructive h-8 w-16 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
     />
   );
 }
