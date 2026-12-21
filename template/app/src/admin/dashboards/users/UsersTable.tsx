@@ -146,7 +146,9 @@ export function UsersTable() {
         aria-busy={isPreviousData}
         className={cn("divide-y", isPreviousData && "opacity-60")}
       >
-        {data?.users.map((user) => <UserRow key={user.id} user={user} />)}
+        {data?.users.map((user) => (
+          <UserRow key={user.id} user={user} />
+        ))}
       </div>
 
       {hasPagination && (
