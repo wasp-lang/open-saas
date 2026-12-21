@@ -1,6 +1,6 @@
 --- template/app/src/admin/dashboards/users/UsersTable.tsx
 +++ opensaas-sh/app/src/admin/dashboards/users/UsersTable.tsx
-@@ -166,7 +166,7 @@
+@@ -177,7 +177,7 @@
        </div>
        <SubscriptionStatusLabel status={user.subscriptionStatus} />
        <p className="text-muted-foreground truncate text-sm">

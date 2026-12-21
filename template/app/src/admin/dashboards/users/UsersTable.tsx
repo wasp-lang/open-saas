@@ -8,6 +8,7 @@ import {
 import { type User } from "wasp/entities";
 import { Button } from "../../../client/components/ui/button";
 import { Switch } from "../../../client/components/ui/switch";
+import { toast } from "../../../client/hooks/use-toast";
 import { useDebounce } from "../../../client/hooks/useDebounce";
 import { cn } from "../../../client/utils";
 import { LoadingSpinner } from "../../layout/LoadingSpinner";
@@ -15,6 +16,7 @@ import { DropdownEditDelete } from "./DropdownEditDelete";
 import { Pagination } from "./Pagination";
 import { SubscriptionStatusLabel } from "./SubscriptionStatusLabel";
 import {
+  hasActiveUsersFilters,
   noUsersFilters,
   type UsersFilters,
   UsersTableFilters,
@@ -24,11 +26,9 @@ export function UsersTable() {
   const [filters, setFilters] = useState<UsersFilters>(noUsersFilters);
   // Clearing the email applies at once, so that clearing all the filters
   // is a single change. Typing is debounced.
-  const debouncedEmail = useDebounce(
-    filters.email,
-    filters.email === "" ? 0 : 300,
-  );
-  const emailContains = filters.email === "" ? "" : debouncedEmail;
+  const email = filters.email.trim();
+  const debouncedEmail = useDebounce(email, email === "" ? 0 : 300);
+  const emailContains = email === "" ? "" : debouncedEmail;
 
   const queryFilter = {
     ...(emailContains && { emailContains }),
@@ -45,8 +45,9 @@ export function UsersTable() {
     queryFilterKey,
     page: 1,
   });
-  const selectedPage =
-    pageSelection.queryFilterKey === queryFilterKey ? pageSelection.page : 1;
+  const isSelectionForCurrentFilter =
+    pageSelection.queryFilterKey === queryFilterKey;
+  const selectedPage = isSelectionForCurrentFilter ? pageSelection.page : 1;
 
   const [totalPages, setTotalPages] = useState(0);
   const currentPage = Math.min(selectedPage, Math.max(totalPages, 1));
@@ -63,14 +64,18 @@ export function UsersTable() {
   if (data && data.totalPages !== totalPages) {
     setTotalPages(data.totalPages);
   }
-  if (selectedPage !== currentPage) {
-    // The selected page no longer exists, so the selection moves to the last
-    // page instead of jumping back once the total grows again.
+  if (!isSelectionForCurrentFilter || selectedPage !== currentPage) {
+    // Forgets the page selected under another filter, so that returning to
+    // that filter starts from the first page. When the selected page no
+    // longer exists, the selection moves to the last page instead of jumping
+    // back once the total grows again.
     setPageSelection({ queryFilterKey, page: currentPage });
   }
 
-  const hasNoMatchingUsers =
+  const hasNoUsers =
     data !== undefined && !isPreviousData && data.totalPages === 0;
+  const isReplacingEmptyResult =
+    data !== undefined && isPreviousData && data.users.length === 0;
 
   return (
     <div className="border-border bg-card rounded-sm border shadow-sm">
@@ -87,7 +92,7 @@ export function UsersTable() {
         <p className="text-muted-foreground text-sm font-medium">Admin</p>
       </div>
 
-      {isLoading && <LoadingSpinner />}
+      {(isLoading || isReplacingEmptyResult) && <LoadingSpinner />}
       {error && !data && (
         <TableMessage
           title="Users could not be loaded"
@@ -114,7 +119,7 @@ export function UsersTable() {
           </Button>
         </div>
       )}
-      {hasNoMatchingUsers && (
+      {hasNoUsers && hasActiveUsersFilters(filters) && (
         <TableMessage
           title="No users match these filters"
           description="Change or clear the filters to see more users."
@@ -122,6 +127,12 @@ export function UsersTable() {
             label: "Clear filters",
             onClick: () => setFilters(noUsersFilters),
           }}
+        />
+      )}
+      {hasNoUsers && !hasActiveUsersFilters(filters) && (
+        <TableMessage
+          title="No users yet"
+          description="Users show up here once they sign up."
         />
       )}
       <div
@@ -177,7 +188,7 @@ function UserRow({ user }: { user: UserRowData }) {
 interface TableMessageProps {
   title: string;
   description: string;
-  action: { label: string; onClick: () => void; disabled?: boolean };
+  action?: { label: string; onClick: () => void; disabled?: boolean };
 }
 
 function TableMessage({ title, description, action }: TableMessageProps) {
@@ -185,15 +196,17 @@ function TableMessage({ title, description, action }: TableMessageProps) {
     <div className="flex flex-col items-center gap-1 px-4 py-16 text-center">
       <p className="text-foreground text-sm font-medium">{title}</p>
       <p className="text-muted-foreground text-sm">{description}</p>
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-3"
-        disabled={action.disabled}
-        onClick={action.onClick}
-      >
-        {action.label}
-      </Button>
+      {action && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      )}
     </div>
   );
 }
@@ -205,9 +218,17 @@ function AdminSwitch({ id, isAdmin }: Pick<User, "id" | "isAdmin">) {
   return (
     <Switch
       checked={isAdmin}
-      onCheckedChange={(value) =>
-        updateIsUserAdminById({ id: id, isAdmin: value })
-      }
+      onCheckedChange={async (value) => {
+        try {
+          await updateIsUserAdminById({ id: id, isAdmin: value });
+        } catch (error) {
+          toast({
+            title: "Admin rights could not be changed",
+            description: error instanceof Error ? error.message : undefined,
+            variant: "destructive",
+          });
+        }
+      }}
       disabled={isCurrentUser}
     />
   );
