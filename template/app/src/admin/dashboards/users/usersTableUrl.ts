@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router";
 import {
   type UserSubscriptionStatus,
   userSubscriptionStatuses,
-} from "./SubscriptionStatusLabel";
+} from "./subscriptionStatus";
 import { type UsersFilters } from "./UsersTableFilters";
 
 interface UsersTableUrlState {

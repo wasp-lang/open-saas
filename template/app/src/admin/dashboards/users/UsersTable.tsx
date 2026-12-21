@@ -17,10 +17,6 @@ import {
 } from "./UsersTableFilters";
 import { useUsersTableUrl } from "./usersTableUrl";
 
-/**
- * Reads the filters and the page from the URL, loads the users they describe,
- * and navigates when either changes.
- */
 export function UsersTable() {
   const { filters, page, setFilters, setPage } = useUsersTableUrl();
   const { data: currentUser } = useAuth();
@@ -32,12 +28,13 @@ export function UsersTable() {
     isLoading,
     isFetching,
     isSuccess,
+    isError,
     error,
     refetch,
   } = useQuery(getPaginatedUsers, { skipPages: page - 1, filter: usersFilter });
 
-  // Keeping the users loaded last on screen while the next ones load stops
-  // the table from collapsing on every change.
+  // Keeping the users loaded last on screen while the next ones load
+  // stops the table from collapsing on every change.
   const [lastLoaded, setLastLoaded] = useState<{
     data: NonNullable<typeof currentData>;
     filterKey: string;
@@ -45,6 +42,7 @@ export function UsersTable() {
   if (currentData && currentData !== lastLoaded?.data) {
     setLastLoaded({ data: currentData, filterKey: usersFilterKey });
   }
+
   const previousData = isLoading ? lastLoaded?.data : undefined;
   const data = currentData ?? previousData;
   const isPreviousData = currentData === undefined && data !== undefined;
@@ -69,7 +67,7 @@ export function UsersTable() {
   const hasAppliedFilters = Object.keys(usersFilter).length > 0;
 
   const hasNoUsers = currentData?.totalPages === 0;
-  const hasFailedWithoutUsers = Boolean(error) && data === undefined;
+  const hasFailedWithoutUsers = isError && data === undefined;
   const hasPages = totalPages !== undefined && totalPages > 0;
   const hasPagination =
     hasPages && !(hasFailedWithoutUsers && isTotalPagesOfOtherFilters);
@@ -137,7 +135,6 @@ export function UsersTable() {
       {hasPagination && (
         <div className="flex justify-end border-t p-4 md:px-6">
           <Pagination
-            // A page typed under other filters is dropped with them.
             key={usersFilterKey}
             page={isPagePastLast ? lastPage : page}
             totalPages={totalPages}

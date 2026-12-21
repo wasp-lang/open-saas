@@ -4,7 +4,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "../../../client/components/ui/dropdown-menu";
+} from "../../../../client/components/ui/dropdown-menu";
 
 export function DropdownEditDelete() {
   return (

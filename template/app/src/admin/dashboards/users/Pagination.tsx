@@ -7,7 +7,6 @@ import { cn } from "../../../client/utils";
 interface PaginationProps {
   page: number;
   totalPages: number;
-  /** Shows the pagination without letting it change the page. */
   disabled?: boolean;
   onPageChange: (page: number) => void;
 }
@@ -18,21 +17,18 @@ export function Pagination({
   disabled = false,
   onPageChange,
 }: PaginationProps) {
-  // Holds the raw text while the user is typing in the page field. The page
-  // only changes once the text is committed, so typing "25" doesn't load
-  // page 2 on the way.
-  const [draft, setDraft] = useState<string | null>(null);
-  const isDraftInvalid = draft !== null && draft !== "" && !isPage(draft);
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
+  const isDraftInvalid =
+    pageDraft !== null && pageDraft !== "" && !isPage(pageDraft);
 
-  const commitDraft = () => {
-    if (draft === null) {
+  const applyPageDraft = () => {
+    if (pageDraft === null) {
       return;
     }
 
-    setDraft(null);
-    if (isPage(draft)) {
-      // A page past the last one goes to the last one.
-      const requestedPage = Math.min(Number(draft), totalPages);
+    setPageDraft(null);
+    if (isPage(pageDraft)) {
+      const requestedPage = Math.min(Number(pageDraft), totalPages);
       if (requestedPage !== page) {
         onPageChange(requestedPage);
       }
@@ -40,7 +36,7 @@ export function Pagination({
   };
 
   const stepTo = (nextPage: number) => {
-    setDraft(null);
+    setPageDraft(null);
     onPageChange(nextPage);
   };
 
@@ -68,12 +64,12 @@ export function Pagination({
           disabled={disabled}
           min={1}
           max={totalPages}
-          value={draft ?? page}
-          onChange={(e) => setDraft(e.currentTarget.value)}
-          onBlur={commitDraft}
+          value={pageDraft ?? page}
+          onChange={(e) => setPageDraft(e.currentTarget.value)}
+          onBlur={applyPageDraft}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
-              commitDraft();
+              applyPageDraft();
             }
           }}
           // The stepper arrows are hidden, because the Previous and Next

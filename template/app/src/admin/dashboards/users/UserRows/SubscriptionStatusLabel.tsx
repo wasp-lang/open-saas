@@ -1,13 +1,6 @@
-import { cn } from "../../../client/utils";
-import { SubscriptionStatus } from "../../../payment/plans";
-
-/** `null` are users who have never subscribed. */
-export type UserSubscriptionStatus = SubscriptionStatus | null;
-
-export const userSubscriptionStatuses: UserSubscriptionStatus[] = [
-  ...Object.values(SubscriptionStatus),
-  null,
-];
+import { cn } from "../../../../client/utils";
+import { SubscriptionStatus } from "../../../../payment/plans";
+import { getSubscriptionStatusName } from "../subscriptionStatus";
 
 export function SubscriptionStatusLabel({ status }: { status: string | null }) {
   if (status === null) {
@@ -32,18 +25,6 @@ export function SubscriptionStatusLabel({ status }: { status: string | null }) {
     </span>
   );
 }
-
-export function getSubscriptionStatusName(status: UserSubscriptionStatus) {
-  return status === null ? "Never subscribed" : statusNames[status];
-}
-
-const statusNames: Record<SubscriptionStatus, string> = {
-  [SubscriptionStatus.Active]: "Active",
-  [SubscriptionStatus.Trialing]: "Trialing",
-  [SubscriptionStatus.PastDue]: "Past due",
-  [SubscriptionStatus.Paused]: "Paused",
-  [SubscriptionStatus.Canceled]: "Canceled",
-};
 
 const statusDotClassNames: Record<SubscriptionStatus, string> = {
   [SubscriptionStatus.Active]: "bg-success",
