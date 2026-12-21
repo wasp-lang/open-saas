@@ -1,4 +1,5 @@
 import { ChevronDown, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../client/components/ui/button";
 import {
   DropdownMenu,
@@ -44,19 +45,10 @@ export function UsersTableFilters({
 }: UsersTableFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div className="relative">
-        <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-        <Input
-          type="search"
-          aria-label="Filter by email"
-          placeholder="Filter by email"
-          value={filters.email}
-          onChange={(e) =>
-            onFiltersChange({ ...filters, email: e.currentTarget.value })
-          }
-          className="bg-background w-64 pl-9"
-        />
-      </div>
+      <EmailFilter
+        email={filters.email}
+        onEmailChange={(email) => onFiltersChange({ ...filters, email })}
+      />
       <SubscriptionStatusFilter
         selectedStatuses={filters.subscriptionStatuses}
         onSelectedStatusesChange={(subscriptionStatuses) =>
@@ -80,6 +72,55 @@ export function UsersTableFilters({
     </div>
   );
 }
+
+interface EmailFilterProps {
+  email: string;
+  onEmailChange: (email: string) => void;
+}
+
+function EmailFilter({ email, onEmailChange }: EmailFilterProps) {
+  // Holds the text while the user is typing. The email only changes once the
+  // typing pauses, or on Enter or blur.
+  const [draft, setDraft] = useState<string | null>(null);
+  const typingPause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(typingPause.current), []);
+
+  const commit = (text: string) => {
+    clearTimeout(typingPause.current);
+    setDraft(null);
+    if (text.trim() !== email) {
+      onEmailChange(text.trim());
+    }
+  };
+
+  const type = (text: string) => {
+    setDraft(text);
+    clearTimeout(typingPause.current);
+    typingPause.current = setTimeout(() => commit(text), typingPauseMs);
+  };
+
+  return (
+    <div className="relative">
+      <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+      <Input
+        type="search"
+        aria-label="Filter by email"
+        placeholder="Filter by email"
+        value={draft ?? email}
+        onChange={(e) => type(e.currentTarget.value)}
+        onBlur={() => draft !== null && commit(draft)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && draft !== null) {
+            commit(draft);
+          }
+        }}
+        className="bg-background w-64 pl-9"
+      />
+    </div>
+  );
+}
+
+const typingPauseMs = 300;
 
 interface SubscriptionStatusFilterProps {
   selectedStatuses: UserSubscriptionStatus[];

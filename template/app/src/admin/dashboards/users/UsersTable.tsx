@@ -1,50 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "wasp/client/auth";
 import {
   getPaginatedUsers,
   updateIsUserAdminById,
   useQuery,
 } from "wasp/client/operations";
-import { type User } from "wasp/entities";
 import { Button } from "../../../client/components/ui/button";
-import { Switch } from "../../../client/components/ui/switch";
 import { toast } from "../../../client/hooks/use-toast";
-import { useDebounce } from "../../../client/hooks/useDebounce";
-import { cn } from "../../../client/utils";
 import { LoadingSpinner } from "../../layout/LoadingSpinner";
-import { DropdownEditDelete } from "./DropdownEditDelete";
 import { Pagination } from "./Pagination";
-import { SubscriptionStatusLabel } from "./SubscriptionStatusLabel";
+import { type UserRowData, UserRows, UserRowsHeader } from "./UserRows";
 import {
   noUsersFilters,
   type UsersFilters,
   UsersTableFilters,
 } from "./UsersTableFilters";
+import { useUsersTableUrl } from "./usersTableUrl";
 
+/**
+ * Reads the filters and the page from the URL, loads the users they describe,
+ * and navigates when either changes.
+ */
 export function UsersTable() {
-  const [filters, setFilters] = useState(noUsersFilters);
+  const { filters, page, setFilters, setPage } = useUsersTableUrl();
+  const { data: currentUser } = useAuth();
 
-  // A typed email applies once the typing pauses. Other changes apply at once.
-  const pausedFilters = useDebounce(filters, 300);
-  const isEmailBeingTyped = filters.email !== pausedFilters.email;
-  const appliedFilters = isEmailBeingTyped ? pausedFilters : filters;
-
-  // The page is kept together with the filters it was selected under, so
-  // that any change of the filters starts from the first page.
-  const [selectedPage, setSelectedPage] = useState({
-    page: 1,
-    filters: appliedFilters,
-  });
-  const isPageSelectedUnderAppliedFilters =
-    selectedPage.filters === appliedFilters;
-  const page = isPageSelectedUnderAppliedFilters ? selectedPage.page : 1;
-  const selectPage = (page: number) =>
-    setSelectedPage({ page, filters: appliedFilters });
-
-  const usersQuery = {
-    skipPages: page - 1,
-    filter: getUsersQueryFilter(appliedFilters),
-  };
+  const usersFilter = getUsersQueryFilter(filters);
+  const usersFilterKey = JSON.stringify(usersFilter);
   const {
     data: currentData,
     isLoading,
@@ -52,29 +34,39 @@ export function UsersTable() {
     isSuccess,
     error,
     refetch,
-  } = useQuery(getPaginatedUsers, usersQuery);
+  } = useQuery(getPaginatedUsers, { skipPages: page - 1, filter: usersFilter });
 
   // Keeping the users loaded last on screen while the next ones load stops
   // the table from collapsing on every change.
-  const lastLoadedData = useLastDefined(currentData);
-  const previousData = isLoading ? lastLoadedData : undefined;
+  const [lastLoaded, setLastLoaded] = useState<{
+    data: NonNullable<typeof currentData>;
+    filterKey: string;
+  }>();
+  if (currentData && currentData !== lastLoaded?.data) {
+    setLastLoaded({ data: currentData, filterKey: usersFilterKey });
+  }
+  const previousData = isLoading ? lastLoaded?.data : undefined;
   const data = currentData ?? previousData;
   const isPreviousData = currentData === undefined && data !== undefined;
 
-  // The last page takes over when the selected one no longer exists. This
+  // The last page takes over when the one in the URL doesn't exist. This
   // waits for a successful request to settle, so that neither a cached result
   // that is being refreshed nor a failed refresh moves the page.
-  if (currentData && isSuccess && !isFetching) {
-    const lastPage = Math.max(currentData.totalPages, 1);
-    if (page > lastPage) {
-      selectPage(lastPage);
+  const lastPage =
+    currentData && isSuccess && !isFetching
+      ? Math.max(currentData.totalPages, 1)
+      : undefined;
+  const isPagePastLast = lastPage !== undefined && page > lastPage;
+  useEffect(() => {
+    if (isPagePastLast) {
+      setPage(lastPage, { replace: true });
     }
-  }
+  });
 
-  const totalPages = (currentData ?? lastLoadedData)?.totalPages;
+  const totalPages = (currentData ?? lastLoaded?.data)?.totalPages;
   const isTotalPagesOfOtherFilters =
-    currentData === undefined && !isPageSelectedUnderAppliedFilters;
-  const hasAppliedFilters = Object.keys(usersQuery.filter).length > 0;
+    currentData === undefined && lastLoaded?.filterKey !== usersFilterKey;
+  const hasAppliedFilters = Object.keys(usersFilter).length > 0;
 
   const hasNoUsers = currentData?.totalPages === 0;
   const hasFailedWithoutUsers = Boolean(error) && data === undefined;
@@ -90,14 +82,7 @@ export function UsersTable() {
         <UsersTableFilters filters={filters} onFiltersChange={setFilters} />
       </div>
 
-      <div className={cn(columnsClassName, "bg-muted/40 border-y py-3")}>
-        <p className="text-muted-foreground text-sm font-medium">User</p>
-        <p className="text-muted-foreground text-sm font-medium">
-          Subscription
-        </p>
-        <p className="text-muted-foreground text-sm font-medium">Customer ID</p>
-        <p className="text-muted-foreground text-sm font-medium">Admin</p>
-      </div>
+      <UserRowsHeader />
 
       {(isLoading || isReplacingEmptyResult) && <LoadingSpinner />}
       {hasFailedWithoutUsers && error && (
@@ -142,29 +127,39 @@ export function UsersTable() {
           description="Users show up here once they sign up."
         />
       )}
-      <div
-        aria-busy={isPreviousData}
-        className={cn("divide-y", isPreviousData && "opacity-60")}
-      >
-        {data?.users.map((user) => (
-          <UserRow key={user.id} user={user} />
-        ))}
-      </div>
+      <UserRows
+        users={data?.users ?? []}
+        isOutdated={isPreviousData}
+        currentUserId={currentUser?.id}
+        onIsAdminChange={changeIsAdmin}
+      />
 
       {hasPagination && (
         <div className="flex justify-end border-t p-4 md:px-6">
           <Pagination
             // A page typed under other filters is dropped with them.
-            key={JSON.stringify(usersQuery.filter)}
-            page={page}
+            key={usersFilterKey}
+            page={isPagePastLast ? lastPage : page}
             totalPages={totalPages}
             disabled={isTotalPagesOfOtherFilters}
-            onPageChange={selectPage}
+            onPageChange={setPage}
           />
         </div>
       )}
     </div>
   );
+}
+
+async function changeIsAdmin(user: UserRowData, isAdmin: boolean) {
+  try {
+    await updateIsUserAdminById({ id: user.id, isAdmin });
+  } catch (error) {
+    toast({
+      title: "Admin rights could not be changed",
+      description: error instanceof Error ? error.message : undefined,
+      variant: "destructive",
+    });
+  }
 }
 
 function getUsersQueryFilter(filters: UsersFilters) {
@@ -177,34 +172,6 @@ function getUsersQueryFilter(filters: UsersFilters) {
       subscriptionStatusIn: filters.subscriptionStatuses,
     }),
   };
-}
-
-const columnsClassName =
-  "grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)_minmax(0,3fr)_5rem_2rem] items-center gap-4 px-4 md:px-6";
-
-type UserRowData = Awaited<
-  ReturnType<typeof getPaginatedUsers>
->["users"][number];
-
-function UserRow({ user }: { user: UserRowData }) {
-  return (
-    <div className={cn(columnsClassName, "hover:bg-muted/40 py-3")}>
-      <div className="min-w-0">
-        <p className="text-foreground truncate text-sm font-medium">
-          {user.email}
-        </p>
-        <p className="text-muted-foreground truncate text-sm">
-          {user.username}
-        </p>
-      </div>
-      <SubscriptionStatusLabel status={user.subscriptionStatus} />
-      <p className="text-muted-foreground truncate text-sm">
-        {user.paymentProcessorUserId}
-      </p>
-      <AdminSwitch {...user} />
-      <DropdownEditDelete />
-    </div>
-  );
 }
 
 interface TableMessageProps {
@@ -231,41 +198,4 @@ function TableMessage({ title, description, action }: TableMessageProps) {
       )}
     </div>
   );
-}
-
-function AdminSwitch({
-  id,
-  isAdmin,
-  email,
-}: Pick<User, "id" | "isAdmin" | "email">) {
-  const { data: currentUser } = useAuth();
-  const isCurrentUser = currentUser?.id === id;
-
-  return (
-    <Switch
-      aria-label={email ? `Admin rights for ${email}` : "Admin rights"}
-      checked={isAdmin}
-      onCheckedChange={async (value) => {
-        try {
-          await updateIsUserAdminById({ id: id, isAdmin: value });
-        } catch (error) {
-          toast({
-            title: "Admin rights could not be changed",
-            description: error instanceof Error ? error.message : undefined,
-            variant: "destructive",
-          });
-        }
-      }}
-      disabled={isCurrentUser}
-    />
-  );
-}
-
-function useLastDefined<T>(value: T | undefined): T | undefined {
-  const [lastDefined, setLastDefined] = useState(value);
-  if (value !== undefined && value !== lastDefined) {
-    setLastDefined(value);
-  }
-
-  return value ?? lastDefined;
 }
