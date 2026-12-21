@@ -4,13 +4,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "../../../client/components/ui/dropdown-menu";
+} from "../../../../client/components/ui/dropdown-menu";
 
 export function DropdownEditDelete() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button>
+        <button aria-label="User actions">
           <Ellipsis className="size-4" />
         </button>
       </DropdownMenuTrigger>

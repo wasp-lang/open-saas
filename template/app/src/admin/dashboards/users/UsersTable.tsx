@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "wasp/client/auth";
 import {
@@ -6,317 +5,195 @@ import {
   updateIsUserAdminById,
   useQuery,
 } from "wasp/client/operations";
-import { type User } from "wasp/entities";
 import { Button } from "../../../client/components/ui/button";
-import { Checkbox } from "../../../client/components/ui/checkbox";
-import { Input } from "../../../client/components/ui/input";
-import { Label } from "../../../client/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../../client/components/ui/select";
-import { Switch } from "../../../client/components/ui/switch";
-import { useDebounce } from "../../../client/hooks/useDebounce";
-import { SubscriptionStatus } from "../../../payment/plans";
+import { toast } from "../../../client/hooks/use-toast";
 import { LoadingSpinner } from "../../layout/LoadingSpinner";
-import { DropdownEditDelete } from "./DropdownEditDelete";
+import { Pagination } from "./Pagination";
+import { type UserRowData, UserRows, UserRowsHeader } from "./UserRows";
+import {
+  noUsersFilters,
+  type UsersFilters,
+  UsersTableFilters,
+} from "./UsersTableFilters";
+import { useUsersTableUrl } from "./usersTableUrl";
 
-function AdminSwitch({ id, isAdmin }: Pick<User, "id" | "isAdmin">) {
+export function UsersTable() {
+  const { filters, page, setFilters, setPage } = useUsersTableUrl();
   const { data: currentUser } = useAuth();
-  const isCurrentUser = currentUser?.id === id;
+
+  const usersFilter = getUsersQueryFilter(filters);
+  const usersFilterKey = JSON.stringify(usersFilter);
+  const {
+    data: currentData,
+    isLoading,
+    isFetching,
+    isSuccess,
+    isError,
+    error,
+    refetch,
+  } = useQuery(getPaginatedUsers, { skipPages: page - 1, filter: usersFilter });
+
+  // Keeping the users loaded last on screen while the next ones load
+  // stops the table from collapsing on every change.
+  const [lastLoaded, setLastLoaded] = useState<{
+    data: NonNullable<typeof currentData>;
+    filterKey: string;
+  }>();
+  if (currentData && currentData !== lastLoaded?.data) {
+    setLastLoaded({ data: currentData, filterKey: usersFilterKey });
+  }
+
+  const previousData = isLoading ? lastLoaded?.data : undefined;
+  const data = currentData ?? previousData;
+  const isPreviousData = currentData === undefined && data !== undefined;
+
+  // The last page takes over when the one in the URL doesn't exist. This
+  // waits for a successful request to settle, so that neither a cached result
+  // that is being refreshed nor a failed refresh moves the page.
+  const lastPage =
+    currentData && isSuccess && !isFetching
+      ? Math.max(currentData.totalPages, 1)
+      : undefined;
+  const isPagePastLast = lastPage !== undefined && page > lastPage;
+  useEffect(() => {
+    if (isPagePastLast) {
+      setPage(lastPage, { replace: true });
+    }
+  });
+
+  const totalPages = (currentData ?? lastLoaded?.data)?.totalPages;
+  const isTotalPagesOfOtherFilters =
+    currentData === undefined && lastLoaded?.filterKey !== usersFilterKey;
+  const hasAppliedFilters = Object.keys(usersFilter).length > 0;
+
+  const hasNoUsers = currentData?.totalPages === 0;
+  const hasFailedWithoutUsers = isError && data === undefined;
+  const hasPages = totalPages !== undefined && totalPages > 0;
+  const hasPagination =
+    hasPages && !(hasFailedWithoutUsers && isTotalPagesOfOtherFilters);
+  const hasNoUsersToShowYet = isLoading && data === undefined;
+  const isReplacingEmptyResult =
+    data !== undefined && isPreviousData && data.users.length === 0;
 
   return (
-    <Switch
-      checked={isAdmin}
-      onCheckedChange={(value) =>
-        updateIsUserAdminById({ id: id, isAdmin: value })
-      }
-      disabled={isCurrentUser}
-    />
+    <div className="border-border bg-card rounded-sm border shadow-sm">
+      <div className="p-4 md:px-6">
+        <UsersTableFilters filters={filters} onFiltersChange={setFilters} />
+      </div>
+
+      <UserRowsHeader />
+
+      {(hasNoUsersToShowYet || isReplacingEmptyResult) && <LoadingSpinner />}
+      {hasFailedWithoutUsers && error && (
+        <TableMessage
+          title="Users could not be loaded"
+          description={error.message}
+          action={{
+            label: "Try again",
+            onClick: () => refetch(),
+            disabled: isFetching,
+          }}
+        />
+      )}
+      {error && data && (
+        <div className="bg-destructive/10 flex items-center justify-between gap-4 border-b px-4 py-2 md:px-6">
+          <p className="text-foreground text-sm">
+            Users could not be refreshed: {error.message}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isFetching}
+            onClick={() => refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+      {hasNoUsers && hasAppliedFilters && (
+        <TableMessage
+          title="No users match these filters"
+          description="Change or clear the filters to see more users."
+          action={{
+            label: "Clear filters",
+            onClick: () => setFilters(noUsersFilters),
+          }}
+        />
+      )}
+      {hasNoUsers && !hasAppliedFilters && (
+        <TableMessage
+          title="No users yet"
+          description="Users show up here once they sign up."
+        />
+      )}
+      <UserRows
+        users={data?.users ?? []}
+        isOutdated={isPreviousData}
+        currentUserId={currentUser?.id}
+        onIsAdminChange={changeIsAdmin}
+      />
+
+      {hasPagination && (
+        <div className="flex justify-end border-t p-4 md:px-6">
+          <Pagination
+            key={usersFilterKey}
+            page={isPagePastLast ? lastPage : page}
+            totalPages={totalPages}
+            disabled={isTotalPagesOfOtherFilters}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
-export function UsersTable() {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [emailFilter, setEmailFilter] = useState<string | undefined>(undefined);
-  const [isAdminFilter, setIsAdminFilter] = useState<boolean | undefined>(
-    undefined,
-  );
-  const [subscriptionStatusFilter, setSubscriptionStatusFilter] = useState<
-    Array<SubscriptionStatus | null>
-  >([]);
-
-  const debouncedEmailFilter = useDebounce(emailFilter, 300);
-
-  const skipPages = currentPage - 1;
-
-  const { data, isLoading } = useQuery(getPaginatedUsers, {
-    skipPages,
-    filter: {
-      ...(debouncedEmailFilter && { emailContains: debouncedEmailFilter }),
-      ...(isAdminFilter !== undefined && { isAdmin: isAdminFilter }),
-      ...(subscriptionStatusFilter.length > 0 && {
-        subscriptionStatusIn: subscriptionStatusFilter,
-      }),
-    },
-  });
-
-  useEffect(
-    function backToPageOne() {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCurrentPage(1);
-    },
-    [debouncedEmailFilter, subscriptionStatusFilter, isAdminFilter],
-  );
-
-  const handleStatusToggle = (status: SubscriptionStatus | null) => {
-    setSubscriptionStatusFilter((prev) => {
-      if (prev.includes(status)) {
-        return prev.filter((s) => s !== status);
-      } else {
-        return [...prev, status];
-      }
+async function changeIsAdmin(user: UserRowData, isAdmin: boolean) {
+  try {
+    await updateIsUserAdminById({ id: user.id, isAdmin });
+  } catch (error) {
+    toast({
+      title: "Admin rights could not be changed",
+      description: error instanceof Error ? error.message : undefined,
+      variant: "destructive",
     });
+  }
+}
+
+function getUsersQueryFilter(filters: UsersFilters) {
+  const email = filters.email.trim();
+
+  return {
+    ...(email && { emailContains: email }),
+    ...(filters.isAdmin !== undefined && { isAdmin: filters.isAdmin }),
+    ...(filters.subscriptionStatuses.length > 0 && {
+      subscriptionStatusIn: filters.subscriptionStatuses,
+    }),
   };
+}
 
-  const clearAllStatusFilters = () => {
-    setSubscriptionStatusFilter([]);
-  };
+interface TableMessageProps {
+  title: string;
+  description: string;
+  action?: { label: string; onClick: () => void; disabled?: boolean };
+}
 
-  const hasActiveFilters =
-    subscriptionStatusFilter && subscriptionStatusFilter.length > 0;
-
+function TableMessage({ title, description, action }: TableMessageProps) {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="border-border bg-card rounded-sm border shadow-sm">
-        <div className="bg-muted/40 flex w-full flex-col items-start justify-between gap-3 p-6">
-          <span className="text-sm font-medium">Filters:</span>
-          <div className="flex w-full items-center justify-between gap-3 px-2">
-            <div className="relative flex items-center gap-3">
-              <Label
-                htmlFor="email-filter"
-                className="text-muted-foreground text-sm"
-              >
-                email:
-              </Label>
-              <Input
-                type="text"
-                id="email-filter"
-                placeholder="dude@example.com"
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  setEmailFilter(value === "" ? undefined : value);
-                }}
-              />
-              <Label
-                htmlFor="status-filter"
-                className="text-muted-foreground ml-2 text-sm"
-              >
-                status:
-              </Label>
-              <div className="relative">
-                <Select>
-                  <SelectTrigger className="w-full min-w-[200px]">
-                    <SelectValue placeholder="Select Status Filter" />
-                  </SelectTrigger>
-                  <SelectContent className="w-[300px]">
-                    <div className="p-2">
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="text-sm font-medium">
-                          Subscription Status
-                        </span>
-                        {subscriptionStatusFilter.length > 0 && (
-                          <button
-                            onClick={clearAllStatusFilters}
-                            className="text-muted-foreground hover:text-foreground text-xs"
-                          >
-                            Clear all
-                          </button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="all-statuses"
-                            checked={subscriptionStatusFilter.length === 0}
-                            onCheckedChange={() => clearAllStatusFilters()}
-                          />
-                          <Label
-                            htmlFor="all-statuses"
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                          >
-                            All Statuses
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="has-not-subscribed"
-                            checked={subscriptionStatusFilter.includes(null)}
-                            onCheckedChange={() => handleStatusToggle(null)}
-                          />
-                          <Label
-                            htmlFor="has-not-subscribed"
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                          >
-                            Has Not Subscribed
-                          </Label>
-                        </div>
-                        {Object.values(SubscriptionStatus).map((status) => (
-                          <div
-                            key={status}
-                            className="flex items-center space-x-2"
-                          >
-                            <Checkbox
-                              id={status}
-                              checked={subscriptionStatusFilter.includes(
-                                status,
-                              )}
-                              onCheckedChange={() => handleStatusToggle(status)}
-                            />
-                            <Label
-                              htmlFor={status}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                              {status}
-                            </Label>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor="admin-filter"
-                  className="text-muted-foreground ml-2 text-sm"
-                >
-                  isAdmin:
-                </Label>
-                <Select
-                  onValueChange={(value) => {
-                    if (value === "both") {
-                      setIsAdminFilter(undefined);
-                    } else {
-                      setIsAdminFilter(value === "true");
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="both" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="both">both</SelectItem>
-                    <SelectItem value="true">true</SelectItem>
-                    <SelectItem value="false">false</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            {data?.totalPages && (
-              <div className="flex max-w-60 flex-row items-center">
-                <span className="text-md text-foreground mr-2">page</span>
-                <Input
-                  type="number"
-                  min={1}
-                  defaultValue={currentPage}
-                  max={data?.totalPages}
-                  onChange={(e) => {
-                    const value = parseInt(e.currentTarget.value);
-                    if (
-                      data?.totalPages &&
-                      value <= data?.totalPages &&
-                      value > 0
-                    ) {
-                      setCurrentPage(value);
-                    }
-                  }}
-                  className="w-20"
-                />
-                <span className="text-md text-foreground">
-                  {" "}
-                  /{data?.totalPages}{" "}
-                </span>
-              </div>
-            )}
-          </div>
-          {hasActiveFilters && (
-            <div className="border-border flex items-center gap-2 px-2 pt-2">
-              <span className="text-muted-foreground text-sm font-medium">
-                Active Filters:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {subscriptionStatusFilter.map((status) => (
-                  <Button
-                    key={status ?? "null"}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleStatusToggle(status)}
-                  >
-                    <X className="mr-1 h-3 w-3" />
-                    {status ?? "Has Not Subscribed"}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="border-border py-4.5 grid grid-cols-9 border-t-4 px-4 md:px-6">
-          <div className="col-span-3 flex items-center">
-            <p className="font-medium">Email / Username</p>
-          </div>
-          <div className="col-span-2 flex items-center">
-            <p className="font-medium">Subscription Status</p>
-          </div>
-          <div className="col-span-2 flex items-center">
-            <p className="font-medium">Stripe ID</p>
-          </div>
-          <div className="col-span-1 flex items-center">
-            <p className="font-medium">Is Admin</p>
-          </div>
-          <div className="col-span-1 flex items-center">
-            <p className="font-medium"></p>
-          </div>
-        </div>
-        {isLoading && <LoadingSpinner />}
-        {!!data?.users &&
-          data?.users?.length > 0 &&
-          data.users.map((user) => (
-            <div
-              key={user.id}
-              className="py-4.5 grid grid-cols-9 gap-4 px-4 md:px-6"
-            >
-              <div className="col-span-3 flex items-center">
-                <div className="flex flex-col gap-1">
-                  <p className="text-foreground text-sm">{user.email}</p>
-                  <p className="text-foreground text-sm">{user.username}</p>
-                </div>
-              </div>
-              <div className="col-span-2 flex items-center">
-                <p className="text-foreground text-sm">
-                  {user.subscriptionStatus}
-                </p>
-              </div>
-              <div className="col-span-2 flex items-center">
-                <p className="text-muted-foreground text-sm">
-                  {user.paymentProcessorUserId}
-                </p>
-              </div>
-              <div className="col-span-1 flex items-center">
-                <div className="text-foreground text-sm">
-                  <AdminSwitch {...user} />
-                </div>
-              </div>
-              <div className="col-span-1 flex items-center">
-                <DropdownEditDelete />
-              </div>
-            </div>
-          ))}
-      </div>
+    <div className="flex flex-col items-center gap-1 px-4 py-16 text-center">
+      <p className="text-foreground text-sm font-medium">{title}</p>
+      <p className="text-muted-foreground text-sm">{description}</p>
+      {action && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      )}
     </div>
   );
 }

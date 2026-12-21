@@ -60,7 +60,7 @@ type GetPaginatedUsersOutput = {
 };
 
 const getPaginatorArgsSchema = z.object({
-  skipPages: z.number(),
+  skipPages: z.number().int().nonnegative(),
   filter: z.object({
     emailContains: z.string().nonempty().optional(),
     isAdmin: z.boolean().optional(),
@@ -142,9 +142,9 @@ export const getPaginatedUsers: GetPaginatedUsers<
       subscriptionStatus: true,
       paymentProcessorUserId: true,
     },
-    orderBy: {
-      username: "asc",
-    },
+    // The `id` breaks ties between users with the same or no username, so
+    // that every user lands on exactly one page.
+    orderBy: [{ username: "asc" }, { id: "asc" }],
   };
 
   const [pageOfUsers, totalUsers] = await prisma.$transaction([

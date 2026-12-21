@@ -29,5 +29,5 @@
 -      paymentProcessorUserId: true,
 +      stripeId: true,
      },
-     orderBy: {
-       username: "asc",
+     // The `id` breaks ties between users with the same or no username, so
+     // that every user lands on exactly one page.
