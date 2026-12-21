@@ -10,7 +10,7 @@ export function DropdownEditDelete() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button>
+        <button aria-label="User actions">
           <Ellipsis className="size-4" />
         </button>
       </DropdownMenuTrigger>

@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../client/components/ui/dropdown-menu";
 import { Input } from "../../../client/components/ui/input";
+import { Label } from "../../../client/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -85,12 +86,11 @@ function SubscriptionStatusFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          aria-label="Filter by subscription"
-          className="w-56 justify-between font-normal"
-        >
-          {describeSelectedStatuses(selectedStatuses)}
+        <Button variant="outline" className="w-56 justify-between font-normal">
+          <span>
+            <span className="sr-only">Subscription filter: </span>
+            {describeSelectedStatuses(selectedStatuses)}
+          </span>
           <ChevronDown className="opacity-50" />
         </Button>
       </DropdownMenuTrigger>
@@ -146,7 +146,10 @@ function IsAdminFilter({ isAdmin, onIsAdminChange }: IsAdminFilterProps) {
         onIsAdminChange(value === "everyone" ? undefined : value === "true")
       }
     >
-      <SelectTrigger aria-label="Filter by role" className="bg-background w-36">
+      <Label htmlFor="users-role-filter" className="sr-only">
+        Filter by role
+      </Label>
+      <SelectTrigger id="users-role-filter" className="bg-background w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

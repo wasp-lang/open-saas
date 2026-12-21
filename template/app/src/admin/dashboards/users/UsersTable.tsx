@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useReducer, useState } from "react";
 import { useAuth } from "wasp/client/auth";
 import {
   getPaginatedUsers,
@@ -9,6 +9,7 @@ import { type User } from "wasp/entities";
 import { Button } from "../../../client/components/ui/button";
 import { Switch } from "../../../client/components/ui/switch";
 import { toast } from "../../../client/hooks/use-toast";
+import { useDebounce } from "../../../client/hooks/useDebounce";
 import { cn } from "../../../client/utils";
 import { LoadingSpinner } from "../../layout/LoadingSpinner";
 import { DropdownEditDelete } from "./DropdownEditDelete";
@@ -17,7 +18,7 @@ import { SubscriptionStatusLabel } from "./SubscriptionStatusLabel";
 import { UsersTableFilters } from "./UsersTableFilters";
 import {
   getUsersQuery,
-  hasActiveUsersFilters,
+  hasAppliedUsersFilters,
   initialUsersTableState,
   noUsersFilters,
   type UsersFilters,
@@ -33,40 +34,50 @@ export function UsersTable() {
   const { filters, page, totalPages } = state;
   const setFilters = (filters: UsersFilters) =>
     dispatch({ type: "filtersChanged", filters });
+  const pausedEmail = useDebounce(filters.email, 300);
 
-  useEffect(
-    function applyEmailOnceTypingPauses() {
-      const timer = setTimeout(
-        () => dispatch({ type: "emailTypingPaused" }),
-        300,
-      );
-      return () => clearTimeout(timer);
-    },
-    [filters.email],
-  );
-
-  // Keeping the previous page of users on screen while the next one loads
-  // stops the table from collapsing on every change.
   const usersQuery = getUsersQuery(state);
-  const { data, isLoading, isFetching, isPreviousData, error, refetch } =
-    useQuery(getPaginatedUsers, usersQuery, { keepPreviousData: true });
-  const currentData = isPreviousData ? undefined : data;
+  const {
+    data: currentData,
+    isLoading,
+    isFetching,
+    isSuccess,
+    error,
+    refetch,
+  } = useQuery(getPaginatedUsers, usersQuery);
 
-  if (currentData) {
-    const usersReceived: UsersTableAction = {
-      type: "usersReceived",
+  // Keeping the users loaded last on screen while the next ones load stops
+  // the table from collapsing on every change.
+  const lastLoadedData = useLastDefined(currentData);
+  const previousData = isLoading ? lastLoadedData : undefined;
+  const data = currentData ?? previousData;
+  const isPreviousData = currentData === undefined && data !== undefined;
+
+  // These are dispatched during render, so that the state and what the
+  // query returned never show up out of step with each other.
+  const dispatchIfItChangesState = (action: UsersTableAction) => {
+    if (usersTableReducer(state, action) !== state) {
+      dispatch(action);
+    }
+  };
+  dispatchIfItChangesState({ type: "emailTypingPaused", email: pausedEmail });
+  // Waits for the request to settle, so that a cached result that is being
+  // refreshed doesn't move the page. A failed refresh doesn't move it either:
+  // its cached result only stands in for a page count that is outdated.
+  const isSettled = !isFetching && (isSuccess || state.isTotalPagesOutdated);
+  if (currentData && isSettled) {
+    dispatchIfItChangesState({
+      type: "usersLoaded",
       query: usersQuery,
       totalPages: currentData.totalPages,
-      isUpToDate: !isFetching,
-    };
-    // Dispatches during render, so that the received users and the page
-    // count show up together. Only dispatches when the state would change.
-    if (usersTableReducer(state, usersReceived) !== state) {
-      dispatch(usersReceived);
-    }
+    });
   }
 
   const hasNoUsers = currentData?.totalPages === 0;
+  const hasFailedWithoutUsers = Boolean(error) && data === undefined;
+  const hasPages = totalPages !== undefined && totalPages > 0;
+  const isPageCountOfOtherFilters =
+    hasFailedWithoutUsers && state.isTotalPagesOutdated;
   const isReplacingEmptyResult =
     data !== undefined && isPreviousData && data.users.length === 0;
 
@@ -86,7 +97,7 @@ export function UsersTable() {
       </div>
 
       {(isLoading || isReplacingEmptyResult) && <LoadingSpinner />}
-      {error && !data && (
+      {hasFailedWithoutUsers && error && (
         <TableMessage
           title="Users could not be loaded"
           description={error.message}
@@ -112,7 +123,7 @@ export function UsersTable() {
           </Button>
         </div>
       )}
-      {hasNoUsers && hasActiveUsersFilters(filters) && (
+      {hasNoUsers && hasAppliedUsersFilters(state) && (
         <TableMessage
           title="No users match these filters"
           description="Change or clear the filters to see more users."
@@ -122,7 +133,7 @@ export function UsersTable() {
           }}
         />
       )}
-      {hasNoUsers && !hasActiveUsersFilters(filters) && (
+      {hasNoUsers && !hasAppliedUsersFilters(state) && (
         <TableMessage
           title="No users yet"
           description="Users show up here once they sign up."
@@ -132,16 +143,17 @@ export function UsersTable() {
         aria-busy={isPreviousData}
         className={cn("divide-y", isPreviousData && "opacity-60")}
       >
-        {data?.users.map((user) => (
-          <UserRow key={user.id} user={user} />
-        ))}
+        {data?.users.map((user) => <UserRow key={user.id} user={user} />)}
       </div>
 
-      {totalPages !== undefined && totalPages > 0 && (
+      {hasPages && !isPageCountOfOtherFilters && (
         <div className="flex justify-end border-t p-4 md:px-6">
           <Pagination
+            // A page typed under other filters is dropped with them.
+            key={JSON.stringify(usersQuery.filter)}
             page={page}
             totalPages={totalPages}
+            disabled={state.isTotalPagesOutdated}
             onPageChange={(page) => dispatch({ type: "pageSelected", page })}
           />
         </div>
@@ -204,12 +216,17 @@ function TableMessage({ title, description, action }: TableMessageProps) {
   );
 }
 
-function AdminSwitch({ id, isAdmin }: Pick<User, "id" | "isAdmin">) {
+function AdminSwitch({
+  id,
+  isAdmin,
+  email,
+}: Pick<User, "id" | "isAdmin" | "email">) {
   const { data: currentUser } = useAuth();
   const isCurrentUser = currentUser?.id === id;
 
   return (
     <Switch
+      aria-label={email ? `Admin rights for ${email}` : "Admin rights"}
       checked={isAdmin}
       onCheckedChange={async (value) => {
         try {
@@ -225,4 +242,13 @@ function AdminSwitch({ id, isAdmin }: Pick<User, "id" | "isAdmin">) {
       disabled={isCurrentUser}
     />
   );
+}
+
+function useLastDefined<T>(value: T | undefined): T | undefined {
+  const [lastDefined, setLastDefined] = useState(value);
+  if (value !== undefined && value !== lastDefined) {
+    setLastDefined(value);
+  }
+
+  return value ?? lastDefined;
 }
