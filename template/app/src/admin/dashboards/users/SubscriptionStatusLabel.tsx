@@ -10,9 +10,7 @@ export const userSubscriptionStatuses: UserSubscriptionStatus[] = [
 ];
 
 export function SubscriptionStatusLabel({ status }: { status: string | null }) {
-  const subscriptionStatus = toUserSubscriptionStatus(status);
-
-  if (subscriptionStatus === null) {
+  if (status === null) {
     return (
       <span className="text-muted-foreground text-sm">
         {getSubscriptionStatusName(null)}
@@ -20,16 +18,17 @@ export function SubscriptionStatusLabel({ status }: { status: string | null }) {
     );
   }
 
+  if (!isSubscriptionStatus(status)) {
+    return <span className="text-foreground text-sm">{status}</span>;
+  }
+
   return (
     <span className="text-foreground flex items-center gap-2 text-sm">
       <span
         aria-hidden
-        className={cn(
-          "size-2 rounded-full",
-          statusDotClassNames[subscriptionStatus],
-        )}
+        className={cn("size-2 rounded-full", statusDotClassNames[status])}
       />
-      {getSubscriptionStatusName(subscriptionStatus)}
+      {getSubscriptionStatusName(status)}
     </span>
   );
 }
@@ -54,11 +53,6 @@ const statusDotClassNames: Record<SubscriptionStatus, string> = {
   [SubscriptionStatus.Canceled]: "bg-destructive",
 };
 
-function toUserSubscriptionStatus(
-  status: string | null,
-): UserSubscriptionStatus {
-  const knownStatus = Object.values(SubscriptionStatus).find(
-    (subscriptionStatus) => subscriptionStatus === status,
-  );
-  return knownStatus ?? null;
+function isSubscriptionStatus(status: string): status is SubscriptionStatus {
+  return Object.values<string>(SubscriptionStatus).includes(status);
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "wasp/client/auth";
 import {
   getPaginatedUsers,
@@ -22,42 +22,55 @@ import {
 
 export function UsersTable() {
   const [filters, setFilters] = useState<UsersFilters>(noUsersFilters);
-  const debouncedEmail = useDebounce(filters.email, 300);
-
-  const queryFilter = useMemo(
-    () => ({
-      ...(debouncedEmail && { emailContains: debouncedEmail }),
-      ...(filters.isAdmin !== undefined && { isAdmin: filters.isAdmin }),
-      ...(filters.subscriptionStatuses.length > 0 && {
-        subscriptionStatusIn: filters.subscriptionStatuses,
-      }),
-    }),
-    [debouncedEmail, filters.isAdmin, filters.subscriptionStatuses],
+  // Clearing the email applies at once, so that clearing all the filters
+  // is a single change. Typing is debounced.
+  const debouncedEmail = useDebounce(
+    filters.email,
+    filters.email === "" ? 0 : 300,
   );
+  const emailContains = filters.email === "" ? "" : debouncedEmail;
+
+  const queryFilter = {
+    ...(emailContains && { emailContains }),
+    ...(filters.isAdmin !== undefined && { isAdmin: filters.isAdmin }),
+    ...(filters.subscriptionStatuses.length > 0 && {
+      subscriptionStatusIn: filters.subscriptionStatuses,
+    }),
+  };
+  const queryFilterKey = JSON.stringify(queryFilter);
 
   // The selected page belongs to the filter it was selected under, so a new
   // filter starts from the first page.
   const [pageSelection, setPageSelection] = useState({
-    filter: queryFilter,
+    queryFilterKey,
     page: 1,
   });
   const selectedPage =
-    pageSelection.filter === queryFilter ? pageSelection.page : 1;
+    pageSelection.queryFilterKey === queryFilterKey ? pageSelection.page : 1;
 
   const [totalPages, setTotalPages] = useState(0);
   const currentPage = Math.min(selectedPage, Math.max(totalPages, 1));
 
   // Keeping the previous page of users on screen while the next one loads
   // stops the table and the page input from unmounting on every change.
-  const { data, isLoading, isPreviousData, error, refetch } = useQuery(
-    getPaginatedUsers,
-    { skipPages: currentPage - 1, filter: queryFilter },
-    { keepPreviousData: true },
-  );
+  const { data, isLoading, isFetching, isPreviousData, error, refetch } =
+    useQuery(
+      getPaginatedUsers,
+      { skipPages: currentPage - 1, filter: queryFilter },
+      { keepPreviousData: true },
+    );
 
   if (data && data.totalPages !== totalPages) {
     setTotalPages(data.totalPages);
   }
+  if (selectedPage !== currentPage) {
+    // The selected page no longer exists, so the selection moves to the last
+    // page instead of jumping back once the total grows again.
+    setPageSelection({ queryFilterKey, page: currentPage });
+  }
+
+  const hasNoMatchingUsers =
+    data !== undefined && !isPreviousData && data.totalPages === 0;
 
   return (
     <div className="border-border bg-card rounded-sm border shadow-sm">
@@ -75,14 +88,33 @@ export function UsersTable() {
       </div>
 
       {isLoading && <LoadingSpinner />}
-      {error && (
+      {error && !data && (
         <TableMessage
           title="Users could not be loaded"
           description={error.message}
-          action={{ label: "Try again", onClick: () => refetch() }}
+          action={{
+            label: "Try again",
+            onClick: () => refetch(),
+            disabled: isFetching,
+          }}
         />
       )}
-      {data?.users.length === 0 && (
+      {error && data && (
+        <div className="bg-destructive/10 flex items-center justify-between gap-4 border-b px-4 py-2 md:px-6">
+          <p className="text-foreground text-sm">
+            Users could not be refreshed: {error.message}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isFetching}
+            onClick={() => refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+      {hasNoMatchingUsers && (
         <TableMessage
           title="No users match these filters"
           description="Change or clear the filters to see more users."
@@ -106,9 +138,7 @@ export function UsersTable() {
           <Pagination
             page={currentPage}
             totalPages={totalPages}
-            onPageChange={(page) =>
-              setPageSelection({ filter: queryFilter, page })
-            }
+            onPageChange={(page) => setPageSelection({ queryFilterKey, page })}
           />
         </div>
       )}
@@ -119,15 +149,9 @@ export function UsersTable() {
 const columnsClassName =
   "grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)_minmax(0,3fr)_5rem_2rem] items-center gap-4 px-4 md:px-6";
 
-type UserRowData = Pick<
-  User,
-  | "id"
-  | "email"
-  | "username"
-  | "subscriptionStatus"
-  | "paymentProcessorUserId"
-  | "isAdmin"
->;
+type UserRowData = Awaited<
+  ReturnType<typeof getPaginatedUsers>
+>["users"][number];
 
 function UserRow({ user }: { user: UserRowData }) {
   return (
@@ -153,7 +177,7 @@ function UserRow({ user }: { user: UserRowData }) {
 interface TableMessageProps {
   title: string;
   description: string;
-  action: { label: string; onClick: () => void };
+  action: { label: string; onClick: () => void; disabled?: boolean };
 }
 
 function TableMessage({ title, description, action }: TableMessageProps) {
@@ -165,6 +189,7 @@ function TableMessage({ title, description, action }: TableMessageProps) {
         variant="outline"
         size="sm"
         className="mt-3"
+        disabled={action.disabled}
         onClick={action.onClick}
       >
         {action.label}

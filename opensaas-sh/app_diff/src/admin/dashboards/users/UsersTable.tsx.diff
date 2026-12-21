@@ -1,11 +1,11 @@
 --- template/app/src/admin/dashboards/users/UsersTable.tsx
 +++ opensaas-sh/app/src/admin/dashboards/users/UsersTable.tsx
-@@ -142,7 +142,7 @@
+@@ -166,7 +166,7 @@
        </div>
        <SubscriptionStatusLabel status={user.subscriptionStatus} />
        <p className="text-muted-foreground truncate text-sm">
 -        {user.paymentProcessorUserId}
-+        {user.subscriptionStatus}
++        {user.stripeId}
        </p>
        <AdminSwitch {...user} />
        <DropdownEditDelete />
