@@ -71,6 +71,7 @@ export function UsersTable() {
   const hasPages = totalPages !== undefined && totalPages > 0;
   const hasPagination =
     hasPages && !(hasFailedWithoutUsers && isTotalPagesOfOtherFilters);
+  const hasNoUsersToShowYet = isLoading && data === undefined;
   const isReplacingEmptyResult =
     data !== undefined && isPreviousData && data.users.length === 0;
 
@@ -82,7 +83,7 @@ export function UsersTable() {
 
       <UserRowsHeader />
 
-      {(isLoading || isReplacingEmptyResult) && <LoadingSpinner />}
+      {(hasNoUsersToShowYet || isReplacingEmptyResult) && <LoadingSpinner />}
       {hasFailedWithoutUsers && error && (
         <TableMessage
           title="Users could not be loaded"
