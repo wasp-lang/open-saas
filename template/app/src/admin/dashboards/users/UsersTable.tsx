@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer } from "react";
 import { useAuth } from "wasp/client/auth";
 import {
   getPaginatedUsers,
@@ -9,82 +9,61 @@ import { type User } from "wasp/entities";
 import { Button } from "../../../client/components/ui/button";
 import { Switch } from "../../../client/components/ui/switch";
 import { toast } from "../../../client/hooks/use-toast";
-import { useDebounce } from "../../../client/hooks/useDebounce";
 import { cn } from "../../../client/utils";
 import { LoadingSpinner } from "../../layout/LoadingSpinner";
 import { DropdownEditDelete } from "./DropdownEditDelete";
 import { Pagination } from "./Pagination";
 import { SubscriptionStatusLabel } from "./SubscriptionStatusLabel";
+import { UsersTableFilters } from "./UsersTableFilters";
 import {
+  getUsersQuery,
   hasActiveUsersFilters,
+  initialUsersTableState,
   noUsersFilters,
   type UsersFilters,
-  UsersTableFilters,
-} from "./UsersTableFilters";
+  type UsersTableAction,
+  usersTableReducer,
+} from "./usersTableState";
 
 export function UsersTable() {
-  const [filters, setFilters] = useState<UsersFilters>(noUsersFilters);
-  // Clearing the email applies at once, so that clearing all the filters
-  // is a single change. Typing is debounced.
-  const email = filters.email.trim();
-  const debouncedEmail = useDebounce(email, email === "" ? 0 : 300);
-  const emailContains = email === "" ? "" : debouncedEmail;
+  const [state, dispatch] = useReducer(
+    usersTableReducer,
+    initialUsersTableState,
+  );
+  const { filters, page, totalPages } = state;
+  const setFilters = (filters: UsersFilters) =>
+    dispatch({ type: "filtersChanged", filters });
 
-  const queryFilter = {
-    ...(emailContains && { emailContains }),
-    ...(filters.isAdmin !== undefined && { isAdmin: filters.isAdmin }),
-    ...(filters.subscriptionStatuses.length > 0 && {
-      subscriptionStatusIn: filters.subscriptionStatuses,
-    }),
-  };
-  const queryFilterKey = JSON.stringify(queryFilter);
-
-  // The selected page belongs to the filter it was selected under, so a new
-  // filter starts from the first page.
-  const [pageSelection, setPageSelection] = useState({
-    queryFilterKey,
-    page: 1,
-  });
-  const isSelectionForCurrentFilter =
-    pageSelection.queryFilterKey === queryFilterKey;
-  const currentPage = isSelectionForCurrentFilter ? pageSelection.page : 1;
-  if (!isSelectionForCurrentFilter) {
-    // Forgets the page selected under another filter, so that returning to
-    // that filter starts from the first page too.
-    setPageSelection({ queryFilterKey, page: 1 });
-  }
+  useEffect(
+    function applyEmailOnceTypingPauses() {
+      const timer = setTimeout(
+        () => dispatch({ type: "emailTypingPaused" }),
+        300,
+      );
+      return () => clearTimeout(timer);
+    },
+    [filters.email],
+  );
 
   // Keeping the previous page of users on screen while the next one loads
   // stops the table from collapsing on every change.
+  const usersQuery = getUsersQuery(state);
   const { data, isLoading, isFetching, isPreviousData, error, refetch } =
-    useQuery(
-      getPaginatedUsers,
-      { skipPages: currentPage - 1, filter: queryFilter },
-      { keepPreviousData: true },
-    );
+    useQuery(getPaginatedUsers, usersQuery, { keepPreviousData: true });
   const currentData = isPreviousData ? undefined : data;
 
-  // The number of pages is remembered per filter, so that the pagination
-  // stays in place while another page of the same filter loads, and never
-  // shows the count of a different filter.
-  const [knownTotalPages, setKnownTotalPages] = useState<{
-    queryFilterKey: string;
-    totalPages: number;
-  } | null>(null);
-  const totalPages =
-    knownTotalPages?.queryFilterKey === queryFilterKey
-      ? knownTotalPages.totalPages
-      : undefined;
-  if (currentData && currentData.totalPages !== totalPages) {
-    setKnownTotalPages({ queryFilterKey, totalPages: currentData.totalPages });
-  }
-
-  // Moves to the last page when the selected one no longer exists. It waits
-  // for the request to settle, so that an outdated cached result can't move
-  // the selection.
-  const lastPage = Math.max(currentData?.totalPages ?? currentPage, 1);
-  if (currentData && !isFetching && currentPage > lastPage) {
-    setPageSelection({ queryFilterKey, page: lastPage });
+  if (currentData) {
+    const usersReceived: UsersTableAction = {
+      type: "usersReceived",
+      query: usersQuery,
+      totalPages: currentData.totalPages,
+      isUpToDate: !isFetching,
+    };
+    // Dispatches during render, so that the received users and the page
+    // count show up together. Only dispatches when the state would change.
+    if (usersTableReducer(state, usersReceived) !== state) {
+      dispatch(usersReceived);
+    }
   }
 
   const hasNoUsers = currentData?.totalPages === 0;
@@ -161,9 +140,9 @@ export function UsersTable() {
       {totalPages !== undefined && totalPages > 0 && (
         <div className="flex justify-end border-t p-4 md:px-6">
           <Pagination
-            page={currentPage}
+            page={page}
             totalPages={totalPages}
-            onPageChange={(page) => setPageSelection({ queryFilterKey, page })}
+            onPageChange={(page) => dispatch({ type: "pageSelected", page })}
           />
         </div>
       )}

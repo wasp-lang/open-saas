@@ -19,26 +19,11 @@ import {
   type UserSubscriptionStatus,
   userSubscriptionStatuses,
 } from "./SubscriptionStatusLabel";
-
-export interface UsersFilters {
-  email: string;
-  isAdmin: boolean | undefined;
-  subscriptionStatuses: UserSubscriptionStatus[];
-}
-
-export const noUsersFilters: UsersFilters = {
-  email: "",
-  isAdmin: undefined,
-  subscriptionStatuses: [],
-};
-
-export function hasActiveUsersFilters(filters: UsersFilters): boolean {
-  return (
-    filters.email.trim() !== "" ||
-    filters.isAdmin !== undefined ||
-    filters.subscriptionStatuses.length > 0
-  );
-}
+import {
+  hasActiveUsersFilters,
+  noUsersFilters,
+  type UsersFilters,
+} from "./usersTableState";
 
 interface UsersTableFiltersProps {
   filters: UsersFilters;
