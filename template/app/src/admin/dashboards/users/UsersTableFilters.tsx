@@ -1,8 +1,12 @@
-import { X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { Button } from "../../../client/components/ui/button";
-import { Checkbox } from "../../../client/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "../../../client/components/ui/dropdown-menu";
 import { Input } from "../../../client/components/ui/input";
-import { Label } from "../../../client/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -10,22 +14,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../client/components/ui/select";
-import { SubscriptionStatus } from "../../../payment/plans";
+import {
+  getSubscriptionStatusName,
+  type UserSubscriptionStatus,
+  userSubscriptionStatuses,
+} from "./SubscriptionStatusLabel";
 
 export interface UsersFilters {
   email: string;
   isAdmin: boolean | undefined;
-  subscriptionStatuses: SubscriptionStatusFilter[];
+  subscriptionStatuses: UserSubscriptionStatus[];
 }
-
-/** `null` are users who have never subscribed. */
-type SubscriptionStatusFilter = SubscriptionStatus | null;
 
 export const noUsersFilters: UsersFilters = {
   email: "",
   isAdmin: undefined,
   subscriptionStatuses: [],
 };
+
+export function hasActiveUsersFilters(filters: UsersFilters): boolean {
+  return (
+    filters.email !== "" ||
+    filters.isAdmin !== undefined ||
+    filters.subscriptionStatuses.length > 0
+  );
+}
 
 interface UsersTableFiltersProps {
   filters: UsersFilters;
@@ -36,199 +49,126 @@ export function UsersTableFilters({
   filters,
   onFiltersChange,
 }: UsersTableFiltersProps) {
-  const setSubscriptionStatuses = (
-    subscriptionStatuses: SubscriptionStatusFilter[],
-  ) => onFiltersChange({ ...filters, subscriptionStatuses });
-
   return (
-    <div className="relative flex items-center gap-3">
-      <Label htmlFor="email-filter" className="text-muted-foreground text-sm">
-        email:
-      </Label>
-      <Input
-        type="text"
-        id="email-filter"
-        placeholder="dude@example.com"
-        value={filters.email}
-        onChange={(e) =>
-          onFiltersChange({ ...filters, email: e.currentTarget.value })
-        }
-      />
-      <Label
-        htmlFor="status-filter"
-        className="text-muted-foreground ml-2 text-sm"
-      >
-        status:
-      </Label>
-      <SubscriptionStatusSelect
-        selectedStatuses={filters.subscriptionStatuses}
-        onSelectedStatusesChange={setSubscriptionStatuses}
-      />
-      <div className="flex items-center gap-2">
-        <Label
-          htmlFor="admin-filter"
-          className="text-muted-foreground ml-2 text-sm"
-        >
-          isAdmin:
-        </Label>
-        <IsAdminSelect
-          isAdmin={filters.isAdmin}
-          onIsAdminChange={(isAdmin) =>
-            onFiltersChange({ ...filters, isAdmin })
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="relative">
+        <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+        <Input
+          type="search"
+          aria-label="Filter by email"
+          placeholder="Filter by email"
+          value={filters.email}
+          onChange={(e) =>
+            onFiltersChange({ ...filters, email: e.currentTarget.value })
           }
+          className="bg-background w-64 pl-9"
         />
       </div>
+      <SubscriptionStatusFilter
+        selectedStatuses={filters.subscriptionStatuses}
+        onSelectedStatusesChange={(subscriptionStatuses) =>
+          onFiltersChange({ ...filters, subscriptionStatuses })
+        }
+      />
+      <IsAdminFilter
+        isAdmin={filters.isAdmin}
+        onIsAdminChange={(isAdmin) => onFiltersChange({ ...filters, isAdmin })}
+      />
+      {hasActiveUsersFilters(filters) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onFiltersChange(noUsersFilters)}
+        >
+          <X />
+          Clear filters
+        </Button>
+      )}
     </div>
   );
 }
 
-interface ActiveSubscriptionStatusFiltersProps {
-  selectedStatuses: SubscriptionStatusFilter[];
-  onSelectedStatusesChange: (statuses: SubscriptionStatusFilter[]) => void;
+interface SubscriptionStatusFilterProps {
+  selectedStatuses: UserSubscriptionStatus[];
+  onSelectedStatusesChange: (statuses: UserSubscriptionStatus[]) => void;
 }
 
-export function ActiveSubscriptionStatusFilters({
+function SubscriptionStatusFilter({
   selectedStatuses,
   onSelectedStatusesChange,
-}: ActiveSubscriptionStatusFiltersProps) {
-  if (selectedStatuses.length === 0) {
-    return null;
-  }
-
+}: SubscriptionStatusFilterProps) {
   return (
-    <div className="border-border flex items-center gap-2 px-2 pt-2">
-      <span className="text-muted-foreground text-sm font-medium">
-        Active Filters:
-      </span>
-      <div className="flex flex-wrap gap-2">
-        {selectedStatuses.map((status) => (
-          <Button
-            key={status ?? "null"}
-            variant="outline"
-            size="sm"
-            onClick={() =>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          aria-label="Filter by subscription"
+          className="w-56 justify-between font-normal"
+        >
+          {describeSelectedStatuses(selectedStatuses)}
+          <ChevronDown className="opacity-50" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        {userSubscriptionStatuses.map((status) => (
+          <DropdownMenuCheckboxItem
+            key={status ?? "never-subscribed"}
+            checked={selectedStatuses.includes(status)}
+            onCheckedChange={() =>
               onSelectedStatusesChange(toggleStatus(selectedStatuses, status))
             }
+            // Keeps the menu open so that several statuses can be picked.
+            onSelect={(e) => e.preventDefault()}
           >
-            <X className="mr-1 h-3 w-3" />
-            {status ?? "Has Not Subscribed"}
-          </Button>
+            {getSubscriptionStatusName(status)}
+          </DropdownMenuCheckboxItem>
         ))}
-      </div>
-    </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function SubscriptionStatusSelect({
-  selectedStatuses,
-  onSelectedStatusesChange,
-}: ActiveSubscriptionStatusFiltersProps) {
-  const statusOptions: { id: string; status: SubscriptionStatusFilter }[] = [
-    { id: "has-not-subscribed", status: null },
-    ...Object.values(SubscriptionStatus).map((status) => ({
-      id: status,
-      status,
-    })),
-  ];
-
-  return (
-    <div className="relative">
-      <Select>
-        <SelectTrigger id="status-filter" className="w-full min-w-[200px]">
-          <SelectValue placeholder="Select Status Filter" />
-        </SelectTrigger>
-        <SelectContent className="w-[300px]">
-          <div className="p-2">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium">Subscription Status</span>
-              {selectedStatuses.length > 0 && (
-                <button
-                  onClick={() => onSelectedStatusesChange([])}
-                  className="text-muted-foreground hover:text-foreground text-xs"
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-            <div className="space-y-2">
-              <StatusCheckbox
-                id="all-statuses"
-                label="All Statuses"
-                checked={selectedStatuses.length === 0}
-                onToggle={() => onSelectedStatusesChange([])}
-              />
-              {statusOptions.map(({ id, status }) => (
-                <StatusCheckbox
-                  key={id}
-                  id={id}
-                  label={status ?? "Has Not Subscribed"}
-                  checked={selectedStatuses.includes(status)}
-                  onToggle={() =>
-                    onSelectedStatusesChange(
-                      toggleStatus(selectedStatuses, status),
-                    )
-                  }
-                />
-              ))}
-            </div>
-          </div>
-        </SelectContent>
-      </Select>
-    </div>
-  );
+function describeSelectedStatuses(statuses: UserSubscriptionStatus[]): string {
+  switch (statuses.length) {
+    case 0:
+      return "Any subscription";
+    case 1:
+      return getSubscriptionStatusName(statuses[0]);
+    default:
+      return `${statuses.length} subscription statuses`;
+  }
 }
 
-interface StatusCheckboxProps {
-  id: string;
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
+function toggleStatus(
+  statuses: UserSubscriptionStatus[],
+  status: UserSubscriptionStatus,
+): UserSubscriptionStatus[] {
+  return statuses.includes(status)
+    ? statuses.filter((s) => s !== status)
+    : [...statuses, status];
 }
 
-function StatusCheckbox({ id, label, checked, onToggle }: StatusCheckboxProps) {
-  return (
-    <div className="flex items-center space-x-2">
-      <Checkbox id={id} checked={checked} onCheckedChange={onToggle} />
-      <Label
-        htmlFor={id}
-        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-      >
-        {label}
-      </Label>
-    </div>
-  );
-}
-
-interface IsAdminSelectProps {
+interface IsAdminFilterProps {
   isAdmin: boolean | undefined;
   onIsAdminChange: (isAdmin: boolean | undefined) => void;
 }
 
-function IsAdminSelect({ isAdmin, onIsAdminChange }: IsAdminSelectProps) {
+function IsAdminFilter({ isAdmin, onIsAdminChange }: IsAdminFilterProps) {
   return (
     <Select
-      value={isAdmin === undefined ? "both" : String(isAdmin)}
+      value={isAdmin === undefined ? "everyone" : String(isAdmin)}
       onValueChange={(value) =>
-        onIsAdminChange(value === "both" ? undefined : value === "true")
+        onIsAdminChange(value === "everyone" ? undefined : value === "true")
       }
     >
-      <SelectTrigger id="admin-filter" className="w-full">
+      <SelectTrigger aria-label="Filter by role" className="bg-background w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="both">both</SelectItem>
-        <SelectItem value="true">true</SelectItem>
-        <SelectItem value="false">false</SelectItem>
+        <SelectItem value="everyone">Everyone</SelectItem>
+        <SelectItem value="true">Admins</SelectItem>
+        <SelectItem value="false">Not admins</SelectItem>
       </SelectContent>
     </Select>
   );
-}
-
-function toggleStatus(
-  statuses: SubscriptionStatusFilter[],
-  status: SubscriptionStatusFilter,
-): SubscriptionStatusFilter[] {
-  return statuses.includes(status)
-    ? statuses.filter((s) => s !== status)
-    : [...statuses, status];
 }
