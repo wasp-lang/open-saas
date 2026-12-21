@@ -20,11 +20,18 @@ import {
   type UserSubscriptionStatus,
   userSubscriptionStatuses,
 } from "./SubscriptionStatusLabel";
-import {
-  hasActiveUsersFilters,
-  noUsersFilters,
-  type UsersFilters,
-} from "./usersTableState";
+
+export interface UsersFilters {
+  email: string;
+  isAdmin: boolean | undefined;
+  subscriptionStatuses: UserSubscriptionStatus[];
+}
+
+export const noUsersFilters: UsersFilters = {
+  email: "",
+  isAdmin: undefined,
+  subscriptionStatuses: [],
+};
 
 interface UsersTableFiltersProps {
   filters: UsersFilters;
@@ -158,5 +165,13 @@ function IsAdminFilter({ isAdmin, onIsAdminChange }: IsAdminFilterProps) {
         <SelectItem value="false">Not admins</SelectItem>
       </SelectContent>
     </Select>
+  );
+}
+
+function hasActiveUsersFilters(filters: UsersFilters): boolean {
+  return (
+    filters.email.trim() !== "" ||
+    filters.isAdmin !== undefined ||
+    filters.subscriptionStatuses.length > 0
   );
 }
