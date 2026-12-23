@@ -1,0 +1,26 @@
+--- template/app/src/landing-page/components/Hero/Orbit.css
++++ opensaas-sh/app/src/landing-page/components/Hero/Orbit.css
+@@ -0,0 +1,23 @@
++@keyframes ring-spin {
++  to {
++    transform: rotate(360deg);
++  }
++}
++
++@keyframes orbit-spin {
++  from {
++    transform: rotate(var(--start-angle, 0deg));
++  }
++  to {
++    transform: rotate(calc(var(--start-angle, 0deg) + 360deg));
++  }
++}
++
++@keyframes orbit-counter-spin {
++  from {
++    transform: rotate(calc(var(--start-angle, 0deg) * -1));
++  }
++  to {
++    transform: rotate(calc(var(--start-angle, 0deg) * -1 - 360deg));
++  }
++}
