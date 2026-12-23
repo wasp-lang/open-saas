@@ -1,5 +1,4 @@
-import { Prisma } from "@prisma/client";
-import { PrismaClient } from "wasp/server";
+import type { PrismaClient } from "wasp/server";
 
 interface WebhookEventIdentity {
   paymentProcessorEventId: string;
@@ -11,60 +10,24 @@ interface WebhookEventIdentity {
  * your endpoint fails or times out, so the same event can reach your app twice.
  * Handling a "paid" event twice would grant purchased credits twice.
  *
- * This function records the event id first and runs `handleEvent` second.
- * Recording first matters because a retry can arrive while the first attempt
- * is still running.
- *
- * If `handleEvent` throws, the function removes the record so the payment
- * processor can retry the event.
+ * Commit the event and payment together. If the process exits between
+ * writes, the next delivery can still grant the purchased credits.
+ * Keep external calls outside this transaction.
  */
 export async function processWebhookEventOnce(
   webhookEvent: WebhookEventIdentity,
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
-  handleEvent: () => Promise<void>,
+  prisma: PrismaClient,
+  handleEvent: (user: PrismaClient["user"]) => Promise<void>,
 ): Promise<void> {
-  const isNewEvent = await recordWebhookEvent(
-    webhookEvent,
-    processedWebhookEventDelegate,
-  );
-  if (!isNewEvent) {
-    console.info(
-      `Skipping already processed webhook event ${webhookEvent.paymentProcessorEventId} (${webhookEvent.eventType})`,
-    );
-    return;
-  }
-
-  try {
-    await handleEvent();
-  } catch (error) {
-    await processedWebhookEventDelegate.delete({
-      where: { paymentProcessorEventId: webhookEvent.paymentProcessorEventId },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.processedWebhookEvent.createMany({
+      data: [webhookEvent],
+      skipDuplicates: true,
     });
-    throw error;
-  }
-}
-
-/**
- * Returns `false` if the event was already recorded.
- */
-async function recordWebhookEvent(
-  webhookEvent: WebhookEventIdentity,
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
-): Promise<boolean> {
-  try {
-    await processedWebhookEventDelegate.create({ data: webhookEvent });
-    return true;
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      return false;
+    if (count === 0) {
+      return;
     }
-    throw error;
-  }
-}
 
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  );
+    await handleEvent(tx.user);
+  });
 }
