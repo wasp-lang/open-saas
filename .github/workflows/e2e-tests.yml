@@ -53,6 +53,16 @@ jobs:
           restore-keys: |
             node-modules-${{ runner.os }}-
 
+      # If you're copying this workflow to your own project, you can remove this step:
+      - name: Use Wasp ${{ env.WASP_VERSION }} in the template
+        working-directory: ./template/app
+        run: |
+          if [ "$WASP_VERSION" = "main" ]; then
+            npm pkg set "dependencies.@wasp/wasp=https://pkg.pr.new/@wasp/wasp@main"
+          else
+            npm pkg set "dependencies.@wasp/wasp=$WASP_VERSION"
+          fi
+
       # In order for the app to run in the dev mode we need to set the required env vars even if
       # they aren't actually used by the app. This step sets mock env vars in order to pass the
       # validation steps so the app can run in the CI environment. For env vars that are actually
@@ -63,7 +73,7 @@ jobs:
         run: |
           cd app
           cp .env.server.example .env.server && cp .env.client.example .env.client
-          wasp install
+          npm install
 
       - name: "Install Node.js dependencies for Playwright tests"
         if: steps.cache-e2e-tests.outputs.cache-hit != 'true'

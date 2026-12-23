@@ -13,7 +13,7 @@ First, make sure you've [integrated Stripe into your app](https://docs.opensaas.
 Next, Install the test dependencies:
 
 ```shell
-cd e2e-tests && npm install
+cd e2e-tests && __waspInstallCommand__
 ```
 
 ### Skipping Email Verification in e2e Tests
@@ -26,7 +26,7 @@ Open another terminal and start the Wasp app (it starts the database for you) wi
 > **However, during e2e tests, this manual step will cause the tests to hang and fail** because the link is never clicked. To prevent this, set the following environment variable when starting your app:
 
 ```bash
-cd app && SKIP_EMAIL_VERIFICATION_IN_DEV=true wasp dev --client-port 3000 --server-port 3001
+cd app && SKIP_EMAIL_VERIFICATION_IN_DEV=true __waspCommand__ dev --client-port 3000 --server-port 3001
 ```
 
 The tests expect the app on ports `3000` and `3001`. We pin them because otherwise `wasp dev` moves the app to other free ports when these are taken.
@@ -44,7 +44,7 @@ The tests expect the app on ports `3000` and `3001`. We pin them because otherwi
 In another terminal, run the local e2e tests:
 
 ```shell
-cd e2e-tests && npm run local:e2e:start
+cd e2e-tests && __waspRunScriptCommand__ local:e2e:start
 ```
 
 This will start the tests in Playwright's UI mode, which will allow you to see and run the tests in an interactive browser environment. You should also see the Stripe events being triggered in the terminal where the tests were started.
@@ -55,7 +55,7 @@ To exit the local e2e tests, go back to the terminal were you started your tests
 
 Although the Open SaaS template does not come with an example workflow, you can find one at `.github/workflows/e2e-tests.yml` of the [remote repo](https://github.com/wasp-lang/open-saas).
 
-You can copy and paste the `.github/` directory containing the `e2e-tests.yml` workflow into the root of your own repository to run the tests as part of your CI pipeline.
+You can copy and paste the `.github/` directory containing the `e2e-tests.yml` workflow into the root of your own repository to run the tests as part of your CI pipeline. The workflow uses npm, so replace its npm commands if your project uses another package manager.
 
 > [!IMPORTANT]  
 > Please make sure to update the `WASP_VERSION` environment variable in the `e2e-tests.yml` file to match the version of Wasp you are using in your project.
