@@ -21,7 +21,7 @@ cd app
 npm run env:pull
 
 # Install dependencies.
-wasp install
+npm install
 
 # Create migrations. Wasp starts and stops the dev database for you.
 wasp db migrate-dev --name "init"

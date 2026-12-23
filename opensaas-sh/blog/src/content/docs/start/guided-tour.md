@@ -89,7 +89,7 @@ This template at its core is a Wasp project, where [Wasp](https://wasp.sh) is a 
 Because the Wasp Spec is just TypeScript, we've split the config vertically as well: each feature folder has its own `*.wasp.ts` file (e.g. `src/auth/auth.wasp.ts`, `src/payment/payment.wasp.ts`) which exports a `Spec`, and `main.wasp.ts` combines them all in the `app` definition:
 
 ```ts title="main.wasp.ts"
-import { app, page, route } from "@wasp.sh/spec";
+import { app, page, route } from "wasp/spec";
 
 import { LandingPage } from "./src/landing-page/LandingPage" with { type: "ref" };
 
@@ -99,7 +99,6 @@ import { paymentSpec } from "./src/payment/payment.wasp";
 
 export default app({
   name: "OpenSaaS",
-  wasp: { version: "^0.26.1" },
   title: "My Open SaaS App",
   auth: authConfig,
   // ...
@@ -222,7 +221,7 @@ The logic for creating the Checkout session is defined in the `src/payment/opera
 
 a) define the action in the `src/payment/payment.wasp.ts` file
 ```ts title="src/payment/payment.wasp.ts"
-import { action, type Spec } from "@wasp.sh/spec";
+import { action, type Spec } from "wasp/spec";
 import { generateCheckoutSession } from "./operations" with { type: "ref" };
 
 export const paymentSpec: Spec = [
@@ -255,7 +254,7 @@ async function handleBuyNowClick(paymentPlanId: PaymentPlanId) {
 The webhook handler is defined in the `src/payment/webhook.ts` file. Unlike Actions and Queries in Wasp which are only to be used internally, we define the webhook handler in the Wasp Spec as an API endpoint in order to expose it externally to the payment processor.
 
 ```ts title="src/payment/payment.wasp.ts"
-import { api, type Spec } from "@wasp.sh/spec";
+import { api, type Spec } from "wasp/spec";
 import { paymentsMiddlewareConfigFn, paymentsWebhook } from "./webhook" with { type: "ref" };
 
 export const paymentSpec: Spec = [
@@ -287,7 +286,7 @@ Keeping an eye on your metrics is crucial for any SaaS. That's why we've built a
 To do that, we've leveraged Wasp's [Jobs feature](https://wasp.sh/docs/advanced/jobs) to run a cron job that calculates your daily stats. The app stats, such as page views and sources, can be pulled from either Plausible or Google Analytics. All you have to do is create a project with the analytics provider of your choice and import the respective pre-built helper functions!
 
 ```ts title="src/analytics/analytics.wasp.ts"
-import { job, type Spec } from "@wasp.sh/spec";
+import { job, type Spec } from "wasp/spec";
 import { calculateDailyStatsJob } from "./stats" with { type: "ref" };
 
 export const analyticsSpec: Spec = [
@@ -341,10 +340,9 @@ But before you start setting up the main features, let's walk through the custom
 ### Customizations Checklist
 #### Wasp Spec (`main.wasp.ts`)
 - [ ] Change the app name and title:
-  ```ts title="main.wasp.ts" {2, 4}
+  ```ts title="main.wasp.ts" {2, 3}
   export default app({
     name: "YourAppName",
-    wasp: { version: "^0.26.1" },
     title: "Your App Name",
     // ...
   });
