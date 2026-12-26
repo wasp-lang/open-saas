@@ -65,7 +65,7 @@ export default defineConfig({
         {
           icon: "twitter",
           label: "Twitter",
-          href: "https://twitter.com/wasplang",
+          href: "https://x.com/wasp_sh",
         },
         {
           icon: "discord",
