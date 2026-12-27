@@ -28,3 +28,5 @@ Run `wasp version` to check if Wasp is installed and which version is available.
 Ask the user if they'd like help starting their managed PostgreSQL database and Wasp app according to the instructions in the Getting Started guide.
 
 If yes, walk them through the steps from the guide (starting the database, running migrations, starting the dev server, etc.). If they run into any issues, troubleshoot using the guide's content.
+
+In a fresh Linux sandbox with no Docker and no configured `DATABASE_URL`, ask the user if they want to run VibeRaven for temporary PostgreSQL. Explain that the data is temporary but migration files persist. If they agree, set up `.env.server` and `.env.client` from their examples in `app/`, run `wasp install`, then run `BROWSER=none npx -y viberaven@2.0.2 pg -- sh -c 'wasp db migrate-dev --name init && wasp dev'`.
