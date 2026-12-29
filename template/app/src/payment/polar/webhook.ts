@@ -44,7 +44,6 @@ export const polarWebhook: PaymentsWebhook = async (
       event,
       getPolarEventId(request),
       context.entities.User,
-      context.entities.ProcessedWebhookEvent,
     );
     return response.status(204).send();
   } catch (error) {
@@ -86,7 +85,6 @@ async function handlePolarEvent(
   event: PolarWebhookEvent,
   eventId: string,
   userDelegate: PrismaClient["user"],
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
 ): Promise<void> {
   if (!isHandledPolarEvent(event)) {
     throw new UnhandledWebhookEventError(event.type);
@@ -96,8 +94,7 @@ async function handlePolarEvent(
     // Payments can't be fetched again, so we record each one once.
     await processWebhookEventOnce(
       { paymentProcessorEventId: eventId, eventType: event.type },
-      processedWebhookEventDelegate,
-      () => handleOrderPaid(event, userDelegate),
+      (tx) => handleOrderPaid(event, tx.user),
     );
   }
 

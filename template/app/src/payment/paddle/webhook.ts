@@ -51,11 +51,7 @@ export const paddleWebhook: PaymentsWebhook = async (
       signature,
     );
 
-    await handlePaddleEvent(
-      event,
-      context.entities.User,
-      context.entities.ProcessedWebhookEvent,
-    );
+    await handlePaddleEvent(event, context.entities.User);
     return response.status(200).json({ received: true });
   } catch (error) {
     if (error instanceof UnhandledWebhookEventError) {
@@ -86,7 +82,6 @@ export const paddleWebhook: PaymentsWebhook = async (
 async function handlePaddleEvent(
   event: PaddleWebhookEvent,
   userDelegate: PrismaClient["user"],
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
 ): Promise<void> {
   if (!isHandledPaddleEvent(event)) {
     throw new UnhandledWebhookEventError(event.eventType);
@@ -96,8 +91,7 @@ async function handlePaddleEvent(
     // Payments can't be fetched again, so we record each one once.
     await processWebhookEventOnce(
       { paymentProcessorEventId: event.eventId, eventType: event.eventType },
-      processedWebhookEventDelegate,
-      () => handleTransactionCompleted(event.data, userDelegate),
+      (tx) => handleTransactionCompleted(event.data, tx.user),
     );
   }
 
