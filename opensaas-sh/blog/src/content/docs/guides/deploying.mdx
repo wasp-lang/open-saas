@@ -28,6 +28,7 @@ These are the steps necessary for you to deploy your app. We recommend you follo
 - [ ] Set your [production settings for your payment provider](#payment-providers-production-settings).
 - [ ] [Customize SEO and discoverability](#customizing-seo-and-discoverability) (meta tags, JSON-LD, `llms.txt`, `robots.txt`, `sitemap.xml`).
 - [ ] [Deploy your App](#deploying-your-app) through Wasp Deploy commands or [manually](#deploying-manually) to any provider.
+- [ ] [Verify security headers, raw HTML, and previews after launch](#post-deploy-verification).
 - [ ] (Optional) [Deploy your blog](#deploying-your-blog).
 
 Each of these steps is covered in more detail below.
@@ -314,6 +315,15 @@ REACT_APP_CLIENT_ENV_VAR_1=<...> npm run build
 :::note[Server Health Checks]
 If your provider runs health checks against your server, point them at the `/up` endpoint (e.g. `https://your-server-url.com/up`). Wasp doesn't serve anything at `/` in production.
 :::
+
+## Post-Deploy Verification
+
+Once your production domain is live, run a quick verification pass before sharing your launch link:
+
+- **HTTP security headers:** Run `curl -I https://your-domain.com/` and verify that your host or reverse proxy sends baseline headers (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options` or a CSP `frame-ancestors` directive).
+- **Prerendered HTML output:** If you enabled `prerender: true` on your landing page, fetch the raw HTML (`curl -s https://your-domain.com/`) and confirm that your headline, meta tags, and JSON-LD markup appear in the initial response so search engines and non-JS AI crawlers can read them.
+- **Open Graph social previews:** Check that `og:title`, `og:description`, and `og:image` resolve to your production URL (not `localhost` or placeholder URLs) and that the preview image loads over HTTPS with a `200` status.
+- **Live payment webhook delivery:** Trigger a live or test event from your payment provider's dashboard and confirm your `/payments-webhook` endpoint returns `200 OK` without signature verification errors.
 
 ## Deploying your Blog
 
