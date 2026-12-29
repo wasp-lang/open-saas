@@ -39,11 +39,7 @@ export const lemonSqueezyWebhook: PaymentsWebhook = async (
   try {
     const event = constructLemonSqueezyEvent(request);
 
-    await handleLemonSqueezyEvent(
-      event,
-      context.entities.User,
-      context.entities.ProcessedWebhookEvent,
-    );
+    await handleLemonSqueezyEvent(event, context.entities.User);
     return response.status(200).json({ received: true });
   } catch (error) {
     if (error instanceof UnhandledWebhookEventError) {
@@ -120,7 +116,6 @@ function isValidLemonSqueezySignature(
 async function handleLemonSqueezyEvent(
   event: LemonSqueezyWebhookEvent,
   userDelegate: PrismaClient["user"],
-  processedWebhookEventDelegate: PrismaClient["processedWebhookEvent"],
 ): Promise<void> {
   if (!isHandledLemonSqueezyEvent(event)) {
     throw new UnhandledWebhookEventError(event.eventName);
@@ -137,8 +132,7 @@ async function handleLemonSqueezyEvent(
         paymentProcessorEventId: `order_created:${event.data.id}`,
         eventType: event.eventName,
       },
-      processedWebhookEventDelegate,
-      () => handleOrderCreated(event.data, customerId, userDelegate),
+      (tx) => handleOrderCreated(event.data, customerId, tx.user),
     );
   } else if (event.eventName === "subscription_payment_success") {
     await recordUserPayment(
