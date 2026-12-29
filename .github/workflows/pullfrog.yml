@@ -25,8 +25,6 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      # Gives the agent the same toolchain as our CI, so it can lint the repo
-      # and build the template.
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -35,8 +33,6 @@ jobs:
         run: npm ci
       - name: Install latest development Wasp
         run: npm i -g https://pkg.pr.new/@wasp/cli@main
-      # The model credentials are stored in Pullfrog, so we don't pass any here.
-      # The `OPENAI_API_KEY` secret is meant only for the e2e tests.
       - name: Run agent
         uses: pullfrog/pullfrog@v0
         with:
