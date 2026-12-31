@@ -1,4 +1,4 @@
-import { app, page, route } from "@wasp/spec";
+import { app, page, route } from "wasp/spec";
 
 import { App } from "./src/client/App" with { type: "ref" };
 import { NotFoundPage } from "./src/client/components/NotFoundPage" with { type: "ref" };
@@ -21,7 +21,6 @@ import { userSpec } from "./src/user/user.wasp";
 
 export default app({
   name: "OpenSaaS",
-  wasp: { version: "^0.27.0" },
   title: "My Open SaaS App",
   head,
   auth: authConfig,

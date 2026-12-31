@@ -147,7 +147,17 @@ wasp new
 ```
 
 Then select option `saas` from the list of templates after entering the name of your project.
-This will clone a **clean copy of the Open SaaS template** into a new directory! 🎉
+This will clone a **clean copy of the Open SaaS template** into a new directory, and install the app's dependencies! 🎉
+
+:::tip[Using pnpm or Bun]
+Open SaaS works with npm, pnpm, and Bun. `wasp new` sets up the whole project (`app`, `blog`, and `e2e-tests`) for the package manager that ran it, e.g. `pnpm dlx @wasp/cli new`. To choose one yourself, pass `--package-manager`:
+
+```sh
+wasp new -t saas --package-manager pnpm
+```
+
+These docs use npm in their commands, so replace it with your package manager.
+:::
 
 ### Set up your database
 
@@ -168,9 +178,6 @@ wasp db migrate-dev
 ```
 
 Wasp starts a Postgres database for you, applies the migration, and stops the database once it's done. No need to do anything else! 🤯
-
-This might take a bit since this is the first time you are running it and it needs to install all the
-dependencies for your Wasp project.
 
 In the future, you will also want to run `wasp db migrate-dev` whenever you make changes to your Prisma schema (Entities),
 to apply those schema changes to the database.
@@ -200,7 +207,7 @@ Then run:
 wasp dev
 ```
 
-This will install all the dependencies (if necessary), start the database, and start the app (client and server) for you :)!
+This will start the database and start the app (client and server) for you :)!
 
 If the app doesn't open automatically in your browser, you can open it manually by visiting the client URL that `wasp dev` prints (`http://localhost:3000` by default).
 

@@ -31,8 +31,9 @@ jobs:
 
       - name: Create template archive
         # The Wasp CLI expects the template contents to be in the root of the archive.
+        # `wasp new` sets the project up for the user's package manager, so npm's files stay out.
         working-directory: template
-        run: tar -czf "../$archive_name" .
+        run: tar -czf "../$archive_name" --exclude=package-lock.json --exclude=.npmrc .
 
       - name: Create release if it doesn't exist
         run: |

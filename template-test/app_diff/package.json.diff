@@ -1,13 +1,13 @@
 --- /Users/carlos/Developer/Wasp/open-saas/template-test/tools/../../template-test/base-app/app/package.json
 +++ template-test/app/package.json
-@@ -1,6 +1,10 @@
- {
-   "name": "opensaas",
-   "type": "module",
-+  "scripts": {
+@@ -5,7 +5,9 @@
+     "build": "wasp build",
+     "dev": "wasp dev",
+     "preview": "wasp build start",
+-    "wasp": "wasp"
++    "wasp": "wasp",
 +    "env:pull": "npx dotenv-vault@latest pull development .env.server",
 +    "env:push": "npx dotenv-vault@latest push development .env.server"
-+  },
-   "workspaces": [
-     ".wasp/out/*",
-     ".wasp/out/sdk/wasp"
+   },
+   "dependencies": {
+     "@aws-sdk/client-s3": "^3.523.0",

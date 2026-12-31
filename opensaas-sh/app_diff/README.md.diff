@@ -1,6 +1,6 @@
 --- template/app/README.md
 +++ opensaas-sh/app/README.md
-@@ -1,11 +1,26 @@
+@@ -1,12 +1,27 @@
 -# <YOUR_APP_NAME>
 +# opensaas.sh (demo) app
  
@@ -20,12 +20,16 @@
 +
  ### Running locally
  
+-- Install the dependencies with `__waspInstallCommand__`.
++- Install the dependencies with `npm install`.
  - Make sure you have the `.env.client` and `.env.server` files with correct dev values in the root of the project.
- - Run `wasp dev` and leave it running. It starts the database for you.
- - [OPTIONAL]: If this is the first time starting the app, or you've just made changes to your entities/prisma schema, also run `wasp db migrate-dev`.
+-- Run `__waspDevCommand__` and leave it running. It starts the database for you.
+-- [OPTIONAL]: If this is the first time starting the app, or you've just made changes to your entities/prisma schema, also run `__waspCommand__ db migrate-dev`.
++- Run `npm run dev` and leave it running. It starts the database for you.
++- [OPTIONAL]: If this is the first time starting the app, or you've just made changes to your entities/prisma schema, also run `npm run wasp -- db migrate-dev`.
 +
 +## Deployment
 +
-+This app is deployed to fly.io, Wasp org, via `wasp deploy fly deploy`.
++This app is deployed to fly.io, Wasp org, via `npm run wasp -- deploy fly deploy`.
 +
-+Client-side env vars (e.g. the Google Analytics ID) come from the committed `.env.client`, which `vite.config.ts` loads for production builds too, so both `wasp deploy fly deploy` and `npm run deploy` work.
++Client-side env vars (e.g. the Google Analytics ID) come from the committed `.env.client`, which `vite.config.ts` loads for production builds too, so both `npm run wasp -- deploy fly deploy` and `npm run deploy` work.
