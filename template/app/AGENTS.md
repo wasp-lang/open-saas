@@ -14,3 +14,9 @@ Always fetch and verify your knowledge against the Open SaaS documentation befor
 ### Wasp
 
 Remember, this template is built on the Wasp framework. If, at any time, the Open SaaS docs fail to provide enough information about a certain feature, make sure to check out the Wasp docs [LLMs.txt index](https://wasp.sh/llms.txt).
+
+## Development
+
+- Run `wasp compile` to check if the app is valid.
+- Do not run `tsc` directly for validation.
+- Run `wasp show status --json` to get the running app's URLs and `wasp dev` status.
